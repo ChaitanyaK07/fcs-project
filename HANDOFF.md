@@ -24,7 +24,7 @@ Read this first in a new chat. It records where the work stands, what was decide
      - Then the assistant attaches it with `add_repo(owner="ChaitanyaK07", repo="fcs-project", access="push")` and pushes the local repo (already committed: 47 files, branch `main`, commit `f2954fa`).
      - Sri then clones to `~/fcs-project` and symlinks `.venv`, `data/bank_zenodo.npz` and `runs_gpu` from `~/fcs_robust`.
      - Later updates are just `git pull`.
-     - **Status when this chat ended:** waiting for Sri to confirm the empty repo exists. The local repo lives in the old session's workspace (`/home/claude/fcs_robust`), which a new chat may not have. If it's gone, rebuild it from the last zip, or ask Sri to push from the cluster: `cd ~/fcs_robust && git init && git add -A && git commit -m init && git remote add origin … && git push -u origin main`, using the `.gitignore` in the repo or in §8.
+     - **Status: live.** `https://github.com/ChaitanyaK07/fcs-project` (private, branch `main`) holds the full code, configs, CPU results and this handoff. Clone it on the cluster and use `git pull` for updates. A new chat can attach it with `add_repo` (push access) and push to it.
   2. **Overlay updates.**
      - Small zips containing only the changed files, applied with `unzip -o ~/update_XX.zip -d ~/fcs_robust && cat ~/fcs_robust/UPDATE_NOTES.txt`.
      - `update_01.zip` was sent: tier 6 in `gen_jobs.py`, a time-grid fix in `epgame/mfg.py`, a faster secular solver in `epgame/xlaguerre.py`, and the README.
