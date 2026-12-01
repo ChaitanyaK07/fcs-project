@@ -1,0 +1,15 @@
+# data and model artefacts (regenerate / keep on the cluster)
+data/
+*.pt
+*.npz
+*.pkl
+runs/
+runs_gpu/
+runs_v1_perSampleDice/
+logs/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# local scratch
+*.log

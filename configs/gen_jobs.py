@@ -1,0 +1,102 @@
+"""Write GPU job lists (one train command per line) for configs/run_jobs.sh.
+
+  python configs/gen_jobs.py      -> configs/jobs_zenodo_tier{1..4}.txt, runs under runs_gpu/zenodo/<label>/
+(bank = data/bank_zenodo.npz, built by scripts/bank_from_zenodo.py)
+
+tier1  main comparison, Seltmann labels, 5 seeds:
+       baseline | fixed_aug | game (LP + Cesàro, v3) | game KL-DRO | game Hedge
+tier2  game ablations, Seltmann labels, 3 seeds:
+       no oracle | no visibility cost | no Cesàro | per-epoch LP (pilot-style) |
+       BatchNorm (baseline + game)
+tier3  tier1 arms again with physical (downstream-valid) labels, 5 seeds
+tier5  exceptional-point study (v4 visibility-fixed catalogue), 3 seeds:
+       MFG follower at tau 0.01/0.03/0.1/0.3, Otto schedule (0.01<->0.3), anneal,
+       and v4 references baseline / fixed_aug / game (LP)
+tier4  game hyperparameter sweep, Seltmann labels, 3 seeds:
+       lam 0.3 / 0.7, eps_A 0 / 0.05, w_vis 0.5 / 2, lp-every 20 / 150, visibility-only cost
+"""
+import argparse
+import os
+
+GPU = ("--ff 64 --max-filters 512 --levels 5 --norm group --crop 16384 --batch 8 "
+       "--epochs 40 --steps 250 --lr 1e-3 --amp --workers 6 --threads 4 "
+       "--lp-every 50 --probe-n 16 --probe-crop 8192 --oracle-every 5 "
+       "--oracle-particles 12 --oracle-iters 8 --val-n 24 --eval-bs 16 --lam-warmup 4")
+SEEDS5, SEEDS3 = range(5), range(3)
+
+MAIN = {
+    "baseline": "--arm baseline",
+    "fixed_aug": "--arm fixed_aug",
+    "game": "--arm game --follower lp",
+    "dro": "--arm game --follower kl_dro --oracle-every 0",
+    "hedge": "--arm game --follower hedge",
+}
+ABL = {
+    "game_nooracle": "--arm game --follower lp --oracle-every 0",
+    "game_novis": "--arm game --follower lp --w-vis 0",
+    "game_nocesaro": "--arm game --follower lp --no-cesaro",
+    "game_epochlp": "--arm game --follower lp --no-cesaro --lp-every 250 --lam-warmup 0",
+    "baseline_bn": "--arm baseline --norm batch",
+    "game_bn": "--arm game --follower lp --norm batch",
+}
+# tier 5: exceptional-point study in the real loop (visibility-fixed v4 catalogue)
+EP = {
+    **{f"mfg_tau{t:g}": f"--arm game --follower mfg --mfg-tau {t} --oracle-every 0"
+       for t in (0.01, 0.03, 0.1, 0.3)},
+    "mfg_otto": "--arm game --follower mfg --tau-schedule otto --tau-lo 0.01 --tau-hi 0.3 --otto-period 10 --oracle-every 0",
+    "mfg_anneal": "--arm game --follower mfg --tau-schedule anneal --tau-lo 0.01 --tau-hi 0.3 --oracle-every 0",
+    "baseline": "--arm baseline",
+    "fixed_aug": "--arm fixed_aug",
+    "game": "--arm game --follower lp",
+}
+# tier 6: slow attacker switching (kappa = 0.1), tau across the EPs the
+# FCS-calibrated MFG predicts at 0.007-0.09 (none dominant -> prediction: the
+# real loop's slowest mode stays real; oscillation only in faster modes)
+EP_SLOW = {f"mfgk01_tau{t:g}": f"--arm game --follower mfg --mfg-kappa 0.1 --mfg-tau {t} --oracle-every 0"
+           for t in (0.005, 0.02, 0.05, 0.1)}
+SWEEP = {
+    "game_lam03": "--arm game --lam 0.3",
+    "game_lam07": "--arm game --lam 0.7",
+    "game_epsA0": "--arm game --eps-A 0",
+    "game_epsA05": "--arm game --eps-A 0.05",
+    "game_wvis05": "--arm game --w-vis 0.5",
+    "game_wvis2": "--arm game --w-vis 2",
+    "game_lp20": "--arm game --lp-every 20",
+    "game_lp150": "--arm game --lp-every 150",
+    "game_visonly": "--arm game --struct-cost-scale 0",
+}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bank", default="data/bank_zenodo.npz")
+    ap.add_argument("--tag", default="zenodo", help="prefix for job files and run roots")
+    a = ap.parse_args()
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.join("runs_gpu", a.tag) if a.tag else "runs_gpu"
+    pre = f"jobs_{a.tag}_" if a.tag else "jobs_"
+
+    def line(name, extra, seed, label):
+        # later flags override earlier ones in argparse, so per-arm extras go last
+        return (f"python scripts/train.py {GPU} --bank {a.bank} --label {label} --seed {seed} "
+                f"--out {root}/{label}/{name}_s{seed} {extra}")
+
+    tiers = {
+        1: [line(n, e, s, "seltmann") for s in SEEDS5 for n, e in MAIN.items()],
+        2: [line(n, e, s, "seltmann") for s in SEEDS3 for n, e in ABL.items()],
+        3: [line(n, e, s, "physical") for s in SEEDS5 for n, e in MAIN.items()],
+        4: [line(n, e, s, "seltmann") for s in SEEDS3 for n, e in SWEEP.items()],
+        5: [line(n, e, s, "seltmann").replace(f"--out {root}/", f"--out {root}_v4/")
+            for s in SEEDS3 for n, e in EP.items()],
+        6: [line(n, e, s, "seltmann").replace(f"--out {root}/", f"--out {root}_v4/")
+            for s in SEEDS3 for n, e in EP_SLOW.items()],
+    }
+    for k, lines in tiers.items():
+        fn = os.path.join(here, f"{pre}tier{k}.txt")
+        with open(fn, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        print(f"{os.path.relpath(fn)}: {len(lines)} runs -> {root}/")
+
+
+if __name__ == "__main__":
+    main()

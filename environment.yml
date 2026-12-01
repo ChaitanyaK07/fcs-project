@@ -1,0 +1,12 @@
+name: fcs_robust
+channels: [pytorch, nvidia, conda-forge]
+dependencies:
+  - python=3.11
+  - pytorch>=2.1
+  - pytorch-cuda=12.1
+  - numpy
+  - scipy
+  - pandas
+  - pip
+  - pip:
+      - multipletau
