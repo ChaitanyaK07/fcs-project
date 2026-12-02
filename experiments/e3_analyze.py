@@ -24,6 +24,9 @@ from epgame.spectral import jacobian, locate_ep, n_complex, spectrum  # noqa: E4
 from fcsr.game import empirical_spectrum  # noqa: E402
 
 
+PREDICT_EPS = True
+
+
 def load(run):
     L = json.load(open(os.path.join(run, "train_log.json")))
     S = [json.loads(l) for l in open(os.path.join(run, "solves.jsonl"))]
@@ -58,13 +61,15 @@ def predicted(fit, kappa, rho, tau):
         zz, _ = equilibrium(Pt, z0=z)
         return jacobian(lambda q: rhs_z(q, Pt), zz)
     eps = []
-    grid = np.logspace(-3, 1, 30)
-    nc = [n_complex(np.linalg.eigvals(J_of(t))) for t in grid]
-    for i in range(len(grid) - 1):
-        if nc[i] != nc[i + 1]:
-            e = locate_ep(J_of, grid[i], grid[i + 1], tol=1e-6)
-            if e:
-                eps.append(float(e))
+    if PREDICT_EPS:
+        # coarse grid in the GPU-relevant range only (tau < 0.003 is stiff and slow)
+        grid = np.logspace(np.log10(0.003), 0, 12)
+        nc = [n_complex(np.linalg.eigvals(J_of(t))) for t in grid]
+        for i in range(len(grid) - 1):
+            if nc[i] != nc[i + 1]:
+                e = locate_ep(J_of, grid[i], grid[i + 1], tol=1e-3)
+                if e:
+                    eps.append(float(e))
     return dict(n_complex=n_complex(w), slowest=[float(w[0].real), float(w[0].imag)],
                 petermann_max=float(K.max()), tau_eps=eps, eq_residual=res)
 
@@ -73,7 +78,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
     ap.add_argument("--out", default="results/e3")
+    ap.add_argument("--no-eps", action="store_true",
+                    help="skip the tau_EP scan per run (spectrum at the run's own tau is still computed)")
     a = ap.parse_args()
+    global PREDICT_EPS
+    PREDICT_EPS = not a.no_eps
     os.makedirs(a.out, exist_ok=True)
     rows = []
     for run in sorted(glob.glob(os.path.join(a.root, "*_s*"))):
