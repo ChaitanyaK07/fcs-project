@@ -90,6 +90,10 @@ def parse():
     ap.add_argument("--dro-tau", type=float, default=0.1)
     ap.add_argument("--floor", type=float, default=0.0)
     ap.add_argument("--w-vis", type=float, default=1.0, help="plausibility weight on invisible labels")
+    ap.add_argument("--mix-uniform", type=float, default=0.0,
+                    help="game: play (1-b)*y + b*uniform over feasible templates (coverage vs worst case)")
+    ap.add_argument("--fixed-feasible", action="store_true",
+                    help="fixed_aug: uniform over templates whose val visibility >= --vis-min only")
     ap.add_argument("--vis-min", type=float, default=0.7,
                     help="hard floor: templates whose labelled points are < this fraction visible "
                          "are removed from the attacker's action set (0 = off)")
@@ -188,7 +192,10 @@ def main():
         if a.arm == "baseline":
             state.set_weights(base_w)
         elif a.arm == "fixed_aug":
-            state.set_weights((1 - lam_t) * base_w + lam_t * np.ones(len(cat)) / len(cat))
+            u = np.ones(len(cat))
+            if a.fixed_feasible:
+                u = np.array([1.0 if (v >= a.vis_min or t in SELTMANN) else 0.0 for t, v in zip(cat, val_vis)])
+            state.set_weights((1 - lam_t) * base_w + lam_t * u / u.sum())
 
         losses, n_tpl = [], np.zeros(len(templates) + 64)
         for s in range(a.steps):
@@ -198,7 +205,11 @@ def main():
                 feas = (np.array(probe.vis) >= a.vis_min) | (is_base(templates) > 0)
                 y_cur, diag = follower.update(D, D - c, feas)
                 traj_y.append(_pad_to(y_cur, len(cat))); traj_D.append(_pad_to(D, len(cat)))
-                state.set_weights((1 - lam_t) * base_w + lam_t * y_cur)
+                y_play = y_cur
+                if a.mix_uniform > 0:
+                    uF = feas / feas.sum()
+                    y_play = (1 - a.mix_uniform) * y_cur + a.mix_uniform * uF
+                state.set_weights((1 - lam_t) * base_w + lam_t * y_play)
                 solves_f.write(json.dumps(dict(step=step, epoch=ep, D=D.round(4).tolist(),
                                                c=c.round(4).tolist(), y=y_cur.round(4).tolist(),
                                                **diag)) + "\n")

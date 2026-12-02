@@ -101,6 +101,12 @@ A single agent following the Pontryagin control earns the HJB value. The gap shr
 - **Schedules.** Otto − τ=0.01 and anneal − τ=0.01 are within noise on every metric. This matches the CPU result (E1e): Otto doesn't help.
 - **Downstream.** τ_D error after cut-and-stitch is 0.068–0.077 for every arm; Dice differences don't move τ_D.
 
+**Visible-only held-out sets.** Two held-out sets are mostly invisible (ho_c3_dim 0.28, ho_bleach_strong_dim 0.11). On the 4 visible ones, fixed_aug leads every game:
+- game − fixed_aug: −0.020 [−0.033, −0.010]
+- MFG τ=0.01: −0.019; Otto: −0.018; κ=0.1, τ=0.1: −0.013 [−0.026, −0.001]
+
+The losses are concentrated in shot_extreme (−0.025) and dropout_many_shot (−0.034). The game concentrates on the worst template (bleach) and under-trains shot noise and dropout. This is the classic minimax coverage loss. Temperature traces the trade-off, and fixed_aug sits at its τ→∞ end. Tier 7 tests coverage mixing and a fair uniform baseline (visible templates only).
+
 **EP analysis (`experiments/e3_analyze.py`).**
 - **Defender-response fit:** R² median 0.24 (range 0.13–0.43). That's better than tier 1 (0.045) but still modest.
 - **Predicted (MFG calibrated per run):**

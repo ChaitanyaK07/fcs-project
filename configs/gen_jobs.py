@@ -12,6 +12,9 @@ tier3  tier1 arms again with physical (downstream-valid) labels, 5 seeds
 tier5  exceptional-point study (v4 visibility-fixed catalogue), 3 seeds:
        MFG follower at tau 0.01/0.03/0.1/0.3, Otto schedule (0.01<->0.3), anneal,
        and v4 references baseline / fixed_aug / game (LP)
+tier6  MFG follower at kappa = 0.1, tau 0.005/0.02/0.05/0.1, 3 seeds
+tier7  coverage vs worst case, 3 seeds: fixed_aug over visible templates only;
+       LP game and MFG followers mixed 25-50% with uniform coverage
 tier4  game hyperparameter sweep, Seltmann labels, 3 seeds:
        lam 0.3 / 0.7, eps_A 0 / 0.05, w_vis 0.5 / 2, lp-every 20 / 150, visibility-only cost
 """
@@ -54,6 +57,17 @@ EP = {
 # real loop's slowest mode stays real; oscillation only in faster modes)
 EP_SLOW = {f"mfgk01_tau{t:g}": f"--arm game --follower mfg --mfg-kappa 0.1 --mfg-tau {t} --oracle-every 0"
            for t in (0.005, 0.02, 0.05, 0.1)}
+# tier 7: coverage vs worst case. Tier 5 showed the game wins the worst visible
+# template but loses visible held-out shifts (-0.020) by under-training shot /
+# dropout. Arms: a fair uniform baseline (visible templates only) and games that
+# mix uniform coverage back in.
+COVER = {
+    "fixed_aug_feas": "--arm fixed_aug --fixed-feasible",
+    "game_mix0.5": "--arm game --follower lp --mix-uniform 0.5",
+    "mfg_tau0.03_mix0.25": "--arm game --follower mfg --mfg-tau 0.03 --mix-uniform 0.25 --oracle-every 0",
+    "mfg_tau0.03_mix0.5": "--arm game --follower mfg --mfg-tau 0.03 --mix-uniform 0.5 --oracle-every 0",
+    "mfg_tau0.01_mix0.5": "--arm game --follower mfg --mfg-tau 0.01 --mix-uniform 0.5 --oracle-every 0",
+}
 SWEEP = {
     "game_lam03": "--arm game --lam 0.3",
     "game_lam07": "--arm game --lam 0.7",
@@ -90,6 +104,8 @@ def main():
             for s in SEEDS3 for n, e in EP.items()],
         6: [line(n, e, s, "seltmann").replace(f"--out {root}/", f"--out {root}_v4/")
             for s in SEEDS3 for n, e in EP_SLOW.items()],
+        7: [line(n, e, s, "seltmann").replace(f"--out {root}/", f"--out {root}_v4/")
+            for s in SEEDS3 for n, e in COVER.items()],
     }
     for k, lines in tiers.items():
         fn = os.path.join(here, f"{pre}tier{k}.txt")

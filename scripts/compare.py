@@ -38,6 +38,7 @@ def summary(res):
     cd = detectable(res, CAT)
     out = {"id": d["id"], "cat_mean": np.mean([d[k] for k in CAT]), "cat_worst": min(d[k] for k in CAT),
            "catdet_mean": np.mean([d[k] for k in cd]), "catdet_worst": min(d[k] for k in cd),
+           "hodet_mean": np.mean([d[k] for k in detectable(res, HO)]),
            "ho_mean": np.mean([d[k] for k in HO if k in d]), "ho_worst": min(d[k] for k in HO if k in d)}
     for k in ("id", "dim", "ho_c3", "ho_c0003"):
         if "taud_relerr_corr" in res[k]:
@@ -77,7 +78,9 @@ def main():
         for b in arms[i + 1:]:
             ho = [n for n in HO if n in data[a][0]]
             cdet = detectable(data[a][0], CAT)
-            for label, ns in (("id", ["id"]), ("catalogue", CAT), ("catalogue-detectable", cdet), ("heldout", ho)):
+            hdet = detectable(data[a][0], HO)
+            for label, ns in (("id", ["id"]), ("catalogue", CAT), ("catalogue-detectable", cdet), ("heldout", ho),
+                              ("heldout-detectable", hdet)):
                 m, lo, hi = boot_ci(per_trace(data[b], ns) - per_trace(data[a], ns))
                 print(f"  {b} - {a} [{label}]: {m:+.4f} [{lo:+.4f}, {hi:+.4f}]")
     print("\ntau_D relative error after cut-and-stitch (median over traces, pooled seeds):")
