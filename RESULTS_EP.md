@@ -69,25 +69,48 @@ A single agent following the Pontryagin control earns the HJB value. The gap shr
    - This matches brute-force bisection to 1e-12 to 1e-14 at every N, for both payoff profiles, and is 20–40× faster.
    - It gives the full 21×21 (η, φ) EP map in 3.7 s.
 
-## E3: real FCS loop (GPU, tiers 5–6, in progress)
+## E3: real FCS loop (GPU, tiers 5–6, 39 runs, 3 seeds, Zenodo data). Done 2026-12-03
 
-**Prediction from the calibrated MFG (before any GPU result), from `results/e1/fcs_dominance.json`:**
+**Setup.** This is the v4 catalogue: bank-calibrated scales plus the hard visibility floor (0.7). Outputs are in `results/e3/`: `compare_tier56_{final,best}.txt` and `e3.json`.
 
-| κ | EPs at τ = | dominant? |
-|---|---|---|
-| 0.1 | 0.007, 0.020, 0.027, 0.051, 0.064, 0.089 | none |
-| 0.05 | 0.033, 0.079, 0.108, 0.183, 0.229 | none |
-| 0.02 | 0.015 | no |
+**Scale calibration didn't work, but the floor did.** On Zenodo, the dim templates are still mostly invisible on the test sets (dim 0.26, vdim 0.05, dim_shot 0.31, dim_bleach 0.12). What fixed the game is the hard floor, which removes them from the attacker's action set, plus reporting on the detectable subset.
 
-The slowest mode is the defender's own relaxation (φ ≈ 0.04 per solve). So the theory predicts:
-- the real loop's slowest mode stays real (non-oscillatory) across the τ sweep;
-- EP-driven regime changes appear only in faster modes;
-- the defender's convergence and robustness vary monotonically with τ, with no special τ_EP.
+**Dice (final checkpoint, mean over 3 seeds):**
 
-**Caveat:** the calibration is weak (R² = 0.045), so this is a falsifiable prediction, not a result.
+| arm | ID | detectable-catalogue mean | detectable-catalogue worst | held-out mean |
+|---|---|---|---|---|
+| baseline | 0.899 | 0.796 | 0.595 | 0.677 |
+| fixed_aug | 0.901 | 0.855 | 0.708 | **0.693** |
+| game (LP) | 0.902 | 0.851 | **0.784** | 0.680 |
+| mfg τ=0.01 | 0.900 | 0.858 | 0.773 | 0.682 |
+| mfg τ=0.03 | 0.901 | 0.859 | 0.769 | 0.675 |
+| mfg τ=0.1 | 0.902 | 0.863 | 0.743 | 0.689 |
+| mfg τ=0.3 | 0.900 | 0.855 | 0.712 | 0.689 |
+| mfg Otto (0.01↔0.3) | 0.902 | 0.860 | 0.768 | 0.687 |
+| mfg anneal | 0.900 | 0.856 | 0.778 | 0.680 |
+| mfg κ=0.1, τ ∈ {0.005, 0.02, 0.05, 0.1} | 0.899–0.903 | 0.848–0.864 | 0.748–0.779 | 0.679–0.686 |
 
-**GPU arms:**
-- Tier 5: κ = 0.5 with τ ∈ {0.01, 0.03, 0.1, 0.3}, Otto (0.01↔0.3), anneal, plus v4 references.
-- Tier 6: κ = 0.1 with τ ∈ {0.005, 0.02, 0.05, 0.1}, spanning the predicted EPs.
+- **The v4 fix removed the ID penalty.** Every arm scores 0.899–0.903 on ID (tier 1: game −0.026).
+- **The game helps on the worst detectable template.** Game 0.784 vs fixed_aug 0.708 vs baseline 0.595. The worst template is bleach; per template, the game gets 0.78 vs 0.71 for fixed_aug.
+- **On held-out shifts, fixed_aug is still best.** Paired per-trace bootstrap:
+  - game − fixed_aug: held-out −0.013 [−0.022, −0.005]; detectable-catalogue mean −0.004 [−0.017, +0.008]; ID +0.001 (n.s.).
+  - mfg τ=0.01 − fixed_aug: held-out −0.011 [−0.020, −0.002]; catalogue +0.008 [+0.002, +0.015].
+  - mfg τ=0.01 − game: detectable-catalogue +0.007 [+0.001, +0.013].
+- **Kill-criteria reading.** The game beats fixed_aug on worst-case catalogue Dice but not on held-out shifts (row 2), so the claim is limited to the restricted game. There is no clean-accuracy cost.
+- **Temperature has a monotone effect.** Worst detectable Dice falls steadily as τ rises (0.773 → 0.769 → 0.743 → 0.712), with no special behaviour near any τ_EP.
+- **Schedules.** Otto − τ=0.01 and anneal − τ=0.01 are within noise on every metric. This matches the CPU result (E1e): Otto doesn't help.
+- **Downstream.** τ_D error after cut-and-stitch is 0.068–0.077 for every arm; Dice differences don't move τ_D.
 
-**Analysis:** `experiments/e3_analyze.py`. Oscillation counts only if the real loop's slowest mode is complex and beats a time-shuffled surrogate. On a short CPU smoke run, the surrogate is complex 88% of the time, so a large noise floor is expected.
+**EP analysis (`experiments/e3_analyze.py`).**
+- **Defender-response fit:** R² median 0.24 (range 0.13–0.43). That's better than tier 1 (0.045) but still modest.
+- **Predicted (MFG calibrated per run):**
+  - EPs exist in τ for most runs: 1–5 per run, at κ=0.5 mostly in 0.003–0.05, at κ=0.1 in 0.003–0.28.
+  - At their own τ, 14 of 24 constant-τ runs have complex (oscillating) modes.
+  - But the predicted slowest mode is real in **24/24** runs, with decay ≈ 0.087 per solve, close to the fitted defender forgetting φ ≈ 0.077. No EP is dominant.
+- **Empirical (DMD on the real loop's y, D trajectories):**
+  - The slowest mode is complex in **0/24** runs.
+  - The time-shuffled surrogate gives a complex slowest mode 78% of the time (median), so the real loop is measurably non-oscillatory, not just undetectable.
+- **Pre-registered prediction confirmed.** In the FCS application the slowest mode stays real and no EP governs convergence or robustness. This matches the phase scan: EP dominance needs attacker switching slower than defender patching, and here the defender's own relaxation is slowest.
+- **What this means for EP claims in the FCS application.** EPs are present in the fast modes, but they aren't exploitable via the convergence rate. The EP-governed regime (E1d, slow G2) is demonstrated only in synthetic and analytic games.
+
+**Implementation fix during the analysis.** At small τ the logit rates make the closed loop stiff, and RK45 relaxation took more than 10 minutes per point. `epgame/mfg.py:equilibrium` now relaxes with LSODA (78 s worst case).

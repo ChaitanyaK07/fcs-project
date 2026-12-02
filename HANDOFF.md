@@ -131,31 +131,16 @@ Dice:
 
 ---
 
-## 5. Running / pending on the GPU
+## 5. GPU status
 
-- **Tier 5:** probably running in `~/fcs_robust`. 27 runs, v4 catalogue, output in `runs_gpu/zenodo_v4/seltmann/`.
-  - MFG follower at κ = 0.5 with τ ∈ {0.01, 0.03, 0.1, 0.3}.
-  - Otto (0.01↔0.3) and anneal (0.3→0.01).
-  - v4 references: baseline, fixed_aug, game (LP).
-  - 3 seeds each.
-- **Tier 6 (optional, after tier 5):** 12 runs, MFG at κ = 0.1 with τ ∈ {0.005, 0.02, 0.05, 0.1}. Requires `update_01` or the git version.
-- **When done**, Sri runs:
-  ```bash
-  CKPT=final ROOT=runs_gpu/zenodo_v4/seltmann python scripts/compare.py baseline fixed_aug game mfg_tau0.01 mfg_tau0.03 mfg_tau0.1 mfg_tau0.3 mfg_otto mfg_anneal
-  python experiments/e3_analyze.py runs_gpu/zenodo_v4/seltmann --out results/e3
-  tar czf ep_logs.tgz --exclude='*.pt' runs_gpu/zenodo_v4 tier5.log tier6.log results/e3
-  ```
-  and uploads `ep_logs.tgz`.
-- **Analysis to do on those results:**
-  1. Does v4 fix the tier-1 failure? Compare game vs fixed_aug on ID, detectable-catalogue and held-out sets.
-  2. MFG τ sweep: robustness vs τ, and whether Otto or anneal beats the best fixed τ (CPU theory says no).
-  3. Test the pre-registered prediction:
-     - Is the empirical slowest mode complex? It must beat the time-shuffled surrogate.
-     - Is there a regime change at the predicted τ_EP?
-     - How well does the defender-response fit hold?
-- **Tier-1 logs** are available locally from Sri's upload (`tier1_logs.tgz`). Tiers 2–4 were never run; they're superseded by v4/tier 5.
-
----
+- **Tiers 5 and 6 are done** (39 runs, 2026-12-02). Raw logs are on the GitHub branch `results-ep` (`ep_logs.tgz`). Analysis is in `RESULTS_EP.md` §E3 and `results/e3/`.
+- **Headline results:**
+  - The v4 fix removed the ID penalty.
+  - The game is best on the worst detectable template (0.784 vs fixed_aug 0.708) but behind fixed_aug on held-out (−0.013).
+  - Temperature has a monotone effect; Otto and anneal show no gain.
+  - EP prediction confirmed: the slowest mode is real in 24/24 predicted and 0/24 empirical runs, against a 78% surrogate rate. No EP governs the FCS loop.
+- **Not run:** tiers 2–4 (superseded).
+- **Workflow:** Sri syncs code with `git pull` in `~/fcs_robust`, which is a git checkout of the repo. Results go back via a git branch.
 
 ## 6. Kill criteria (`PLAN.md`, still in force)
 
@@ -169,7 +154,7 @@ Dice:
 ## 7. Open questions and next steps
 
 1. Push the repo once Sri has created the empty `fcs-project` repo.
-2. Analyse tiers 5 and 6 when `ep_logs.tgz` arrives.
+2. Tiers 5–6 are analysed (see §5).
 3. Possible next experiments (Sri decides):
    - a better defender-response model (R² is only 0.045);
    - the EP-proximity attacker payoff in the real loop;

@@ -145,7 +145,7 @@ def rhs_z(z, P):
 
 
 def simulate(P: MFGParams, T=60.0, dt=0.01, m0=None, v0=None, tau_fn=None, record_every=10,
-             max_step=None):
+             max_step=None, method="RK45"):
     """Adaptive RK45 on the closed loop, output on a grid of spacing dt*record_every.
     tau_fn(t) -> tau gives time-dependent best-response temperature (schedules)."""
     from scipy.integrate import solve_ivp
@@ -156,7 +156,7 @@ def simulate(P: MFGParams, T=60.0, dt=0.01, m0=None, v0=None, tau_fn=None, recor
     n_out = int(np.floor(T / (dt * record_every) + 1e-9))
     t_eval = np.minimum(np.arange(n_out + 1) * dt * record_every, T)
     sol = solve_ivp(f, (0.0, T), pack(m, v), t_eval=t_eval, rtol=1e-7, atol=1e-10,
-                    max_step=max_step or np.inf)
+                    max_step=max_step or np.inf, method=method)
     return sol.t, sol.y.T
 
 
@@ -164,7 +164,9 @@ def equilibrium(P: MFGParams, z0=None, tol=1e-12):
     """Stationary point of the closed loop: relax by simulation, polish by Newton."""
     from scipy.optimize import fsolve
     if z0 is None:
-        _, Z = simulate(P, T=80.0, dt=0.02, record_every=4000)
+        # LSODA switches to an implicit method when the logit rates make the
+        # closed loop stiff (small tau): RK45 crawls there (>10 min per point).
+        _, Z = simulate(P, T=80.0, dt=0.02, record_every=4000, method="LSODA")
         z0 = Z[-1]
     z, info, ier, _ = fsolve(lambda z: rhs_z(z, P), z0, full_output=True, xtol=tol)
     return z, float(np.max(np.abs(rhs_z(z, P))))
