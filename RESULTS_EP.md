@@ -190,3 +190,33 @@ The losses are concentrated in shot_extreme (−0.025) and dropout_many_shot (�
 - **What this means for EP claims in the FCS application.** EPs are present in the fast modes, but they aren't exploitable via the convergence rate. The EP-governed regime (E1d, slow G2) is demonstrated only in synthetic and analytic games.
 
 **Implementation fix during the analysis.** At small τ the logit rates make the closed loop stiff, and RK45 relaxation took more than 10 minutes per point. `epgame/mfg.py:equilibrium` now relaxes with LSODA (78 s worst case).
+
+
+## Real data: AF488 ± DiO-LUV `.ptu` (Seltmann's Zenodo data, 2026-12-03)
+
+**Data.** 424 clean AF488 recordings and 440 AF488 + DiO-LUV recordings (peak artifacts). Each is 10 s, T3 mode, single channel, at ~350 kHz (clean) and ~490 kHz (with LUVs).
+
+**Pipeline.** `scripts/realdata.py` (Seltmann's method): 1 ms traces → U-Net mask at threshold 0.5 → cut and stitch on 1 µs bins → multipletau ACF → fit.
+
+**v1 results** (`results/realdata/report_v1.csv`; one-species 2D anomalous fit; models are the 13 tier-5/8 checkpoints):
+- **No false alarms.** On the clean control, all models flag 0.0% and τ_D is unchanged at 36.0 µs (D ≈ 313 µm²/s).
+- **Artifact data, uncorrected.** τ_D median 7.45 ms.
+- **Artifact data, corrected.** About 9% of each trace is removed. τ_D medians:
+
+  | arm | τ_D median |
+  |---|---|
+  | game | 117 µs |
+  | fixed_aug_feas | 148 µs |
+  | baseline | 163 µs |
+
+  Only 1–2% of corrected recordings fall in the clean 5–95% range.
+- **Seed level** (median |log(τ_D/τ_clean)| per seed):
+
+  | arm | per-seed score |
+  |---|---|
+  | game | 1.21 ± 0.22 |
+  | fixed_aug_feas | 1.44 ± 0.15 |
+  | baseline | 1.50 ± 0.19 |
+
+  Exact permutation test, game vs fixed_aug_feas: p = 0.12. That is a trend only. (A file-level Wilcoxon gives p ≈ 1e-66 but ignores seed variance; don't use it.)
+- **Caveat that invalidates the absolute τ_D numbers.** On 100% of corrected artifact recordings, the anomalous exponent sits at its lower bound (α = 0.6). The one-species model is absorbing a residual slow component (dim DiO-LUVs, expected τ_D ≈ 3 ms). The v2 run adds a two-species fit (fast dye + slow component) and a threshold sweep (0.5 / 0.2 / 0.1).

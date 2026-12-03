@@ -69,25 +69,46 @@ def _g2d_anom(tau, offset, g0, taud, alpha):
     return offset + g0 / (1.0 + (tau / taud) ** alpha)
 
 
+def _g2d_two(tau, offset, g0, a, t1, t2):
+    return offset + g0 * (a / (1.0 + tau / t1) + (1.0 - a) / (1.0 + tau / t2))
+
+
+def _d_from_taud(taud_s):
+    w0_um = FWHM_NM / 1000.0 / np.sqrt(2 * np.log(2))
+    return w0_um ** 2 / (4 * taud_s)
+
+
 def correlate_fit(trace, bin_s, tau_min_s=2e-6, tau_max_s=1.0):
-    """multipletau ACF of a binned trace + 2D anomalous fit. Returns dict(tauD_ms, D, alpha, ok)."""
+    """multipletau ACF of a binned trace, then two fits on the same curve:
+      1sp: one-species 2D anomalous (as fluotracify correlate_and_fit) -> tauD_ms, alpha
+      2sp: two-species 2D normal diffusion, fast t1 in [1us, 0.3ms] (dye),
+           slow t2 in [0.3ms, 1s] (vesicles / residual artifact) -> tau1_ms, tau2_ms, a_fast
+    The 2sp fast component is the dye estimate when a slow species remains."""
+    nan = dict(tauD_ms=np.nan, D_um2_s=np.nan, alpha=np.nan, tau1_ms=np.nan, tau2_ms=np.nan,
+               a_fast=np.nan, D1_um2_s=np.nan, n_bins=len(trace))
     if len(trace) < 64 or trace.sum() <= 0:
-        return dict(tauD_ms=np.nan, D_um2_s=np.nan, alpha=np.nan, n_bins=len(trace))
+        return nan
     g = multipletau.autocorrelate(trace, m=16, normalize=True, deltat=bin_s)
     g = g[(g[:, 0] >= tau_min_s) & (g[:, 0] <= min(tau_max_s, 0.1 * len(trace) * bin_s))]
     tau, y = g[:, 0], g[:, 1]
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            p0 = (0.0, max(y[0], 1e-6), 5e-5, 1.0)
-            popt, _ = curve_fit(_g2d_anom, tau, y, p0=p0,
+    out = dict(nan)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            popt, _ = curve_fit(_g2d_anom, tau, y, p0=(0.0, max(y[0], 1e-6), 5e-5, 1.0),
                                 bounds=([-0.5, 0.0, 1e-7, 0.6], [1.5, 3000.0, 2.0, 2.0]), maxfev=20000)
-        taud_s = float(popt[2])
-        w0_um = FWHM_NM / 1000.0 / np.sqrt(2 * np.log(2))
-        return dict(tauD_ms=taud_s * 1e3, D_um2_s=w0_um ** 2 / (4 * taud_s), alpha=float(popt[3]),
-                    n_bins=len(trace))
-    except Exception:
-        return dict(tauD_ms=np.nan, D_um2_s=np.nan, alpha=np.nan, n_bins=len(trace))
+            out.update(tauD_ms=float(popt[2]) * 1e3, D_um2_s=_d_from_taud(popt[2]), alpha=float(popt[3]))
+        except Exception:
+            pass
+        try:
+            popt, _ = curve_fit(_g2d_two, tau, y, p0=(0.0, max(y[0], 1e-6), 0.9, 4e-5, 3e-3),
+                                bounds=([-0.5, 0.0, 0.0, 1e-6, 3e-4], [1.5, 3000.0, 1.0, 3e-4, 1.0]),
+                                maxfev=20000)
+            out.update(tau1_ms=float(popt[3]) * 1e3, tau2_ms=float(popt[4]) * 1e3, a_fast=float(popt[2]),
+                       D1_um2_s=_d_from_taud(popt[3]))
+        except Exception:
+            pass
+    return out
 
 
 def cut_and_stitch_fine(fine, mask_1ms, bin_s):

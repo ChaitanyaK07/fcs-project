@@ -119,30 +119,35 @@ def cmd_predict(a):
 
 
 def _corr_job(args):
-    k, out, bin_s, model_names = args
+    k, out, bin_s, model_names, threshs = args
     d = np.load(os.path.join(out, "traces", k + ".npz"))
     z, m = str(d["zip"]), str(d["member"])
     t, _, _ = photon_times(read_ptu_bytes(z, m))
     fine = bin_times(t, bin_s)
-    rows = [dict(file=k, group=k.split("__")[0], model="orig", frac_removed=0.0, **correlate_fit(fine, bin_s))]
+    grp = k.split("__")[0]
+    rows = [dict(file=k, group=grp, model="orig", thresh=np.nan, frac_removed=0.0, **correlate_fit(fine, bin_s))]
     for mn in model_names:
         prob = np.load(os.path.join(out, "masks", mn + ".npz"))[k].astype(np.float32)
-        mask = (prob >= 0.5).astype(np.float32)
-        cs = cut_and_stitch_fine(fine, mask, bin_s)
-        rows.append(dict(file=k, group=k.split("__")[0], model=mn, frac_removed=float(mask.mean()),
-                         **correlate_fit(cs, bin_s)))
+        for th in threshs:
+            mask = (prob >= th).astype(np.float32)
+            cs = cut_and_stitch_fine(fine, mask, bin_s)
+            rows.append(dict(file=k, group=grp, model=mn, thresh=th, frac_removed=float(mask.mean()),
+                             **correlate_fit(cs, bin_s)))
     return rows
 
 
 def cmd_correlate(a):
     import pandas as pd
     keys = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(a.out, "traces", "*.npz")))
+    if a.max_files:
+        keys = [k for g in ("clean", "artifact") for k in [x for x in keys if x.startswith(g)][:a.max_files]]
     models = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(a.out, "masks", "*.npz")))
-    outp = os.path.join(a.out, "fits.csv")
+    outp = os.path.join(a.out, a.fits)
     done = set(pd.read_csv(outp)["file"]) if os.path.exists(outp) else set()
     todo = [k for k in keys if k not in done]
-    print(f"{len(todo)} files to correlate x {len(models) + 1} variants (bin {a.bin_us} us)", flush=True)
-    jobs = [(k, a.out, a.bin_us * 1e-6, models) for k in todo]
+    print(f"{len(todo)} files to correlate x ({len(models)} models x {len(a.thresh)} thresholds + 1) "
+          f"(bin {a.bin_us} us) -> {outp}", flush=True)
+    jobs = [(k, a.out, a.bin_us * 1e-6, models, a.thresh) for k in todo]
     with ProcessPoolExecutor(a.workers) as ex:
         for i, rows in enumerate(ex.map(_corr_job, jobs, chunksize=1)):
             pd.DataFrame(rows).to_csv(outp, mode="a", header=not os.path.exists(outp), index=False)
@@ -151,35 +156,68 @@ def cmd_correlate(a):
     print("CORRELATE DONE", flush=True)
 
 
+def _perm_p(x, y):
+    """Exact two-sample permutation p-value on the difference of means."""
+    import itertools
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    pool = np.r_[x, y]; n = len(x); d = abs(x.mean() - y.mean()); c = tot = 0
+    for idx in itertools.combinations(range(len(pool)), n):
+        msk = np.zeros(len(pool), bool); msk[list(idx)] = True
+        tot += 1; c += abs(pool[msk].mean() - pool[~msk].mean()) >= d - 1e-12
+    return c / tot
+
+
 def cmd_report(a):
+    """Per arm x threshold x fit: agreement of corrected artifact data with the
+    clean control (same fit applied to the uncorrected clean recordings).
+    Seed-level statistics: per-seed median |log(tau/tau_clean)|, exact permutation
+    test vs the reference arm (seeds are the unit of replication, not files)."""
     import pandas as pd
     from scipy.stats import ks_2samp
-    df = pd.read_csv(os.path.join(a.out, "fits.csv"))
+    df = pd.read_csv(os.path.join(a.out, a.fits))
+    if "thresh" not in df:
+        df["thresh"] = 0.5
     df["arm"] = df["model"].str.replace(r"_s\d+$", "", regex=True)
-    ref = df[(df.group == "clean") & (df.model == "orig")]["tauD_ms"].dropna()
-    lo, hi = np.percentile(ref, [5, 95]); med = np.median(ref)
-    print(f"clean control (uncorrected): n={len(ref)} tauD median {med*1e3:.1f} us  "
-          f"[5-95%: {lo*1e3:.1f}-{hi*1e3:.1f} us]  D median {np.median(df[(df.group=='clean')&(df.model=='orig')]['D_um2_s'].dropna()):.0f} um^2/s")
-    rows = []
-    for arm, g in df.groupby("arm"):
-        for grp in ("clean", "artifact"):
-            s = g[g.group == grp]
-            td = s["tauD_ms"].dropna()
-            if not len(s):
-                continue
-            if not len(td):
-                rows.append(dict(arm=arm, group=grp, n=0, n_failed=len(s), frac_removed=s["frac_removed"].mean()))
-                continue
-            rows.append(dict(arm=arm, group=grp, n=len(td), n_failed=len(s) - len(td),
-                             frac_removed=s["frac_removed"].mean(),
-                             tauD_median_us=np.median(td) * 1e3,
-                             median_abs_log_ratio=float(np.median(np.abs(np.log(td / med)))),
+    fits = [("1sp_anomalous", "tauD_ms")] + ([("2sp_fast", "tau1_ms")] if "tau1_ms" in df else [])
+    rows, lines = [], []
+    for fit, col in fits:
+        ref = df[(df.group == "clean") & (df.model == "orig")][col].dropna()
+        med = np.median(ref); lo, hi = np.percentile(ref, [5, 95])
+        lines.append(f"[{fit}] clean control: n={len(ref)} median {med*1e3:.1f} us [5-95%: {lo*1e3:.1f}-{hi*1e3:.1f} us]")
+        orig_art = df[(df.group == "artifact") & (df.model == "orig")][col].dropna()
+        lines.append(f"[{fit}] artifact uncorrected: median {np.median(orig_art)*1e3:.1f} us")
+        seedstat = {}
+        for (arm, th), g in df[(df.model != "orig")].groupby(["arm", "thresh"]):
+            for grp in ("clean", "artifact"):
+                s = g[g.group == grp]; td = s[col].dropna()
+                if not len(s):
+                    continue
+                r = dict(fit=fit, arm=arm, thresh=th, group=grp, n=len(td), n_failed=len(s) - len(td),
+                         frac_removed=s["frac_removed"].mean())
+                if len(td):
+                    err = np.abs(np.log(td / med))
+                    r.update(tau_median_us=np.median(td) * 1e3, median_abs_log_ratio=float(np.median(err)),
                              frac_in_clean_5_95=float(np.mean((td >= lo) & (td <= hi))),
-                             ks_vs_clean=float(ks_2samp(td, ref).statistic)))
-    R = pd.DataFrame(rows).sort_values(["group", "arm"])
-    pd.set_option("display.width", 200)
+                             ks_vs_clean=float(ks_2samp(td, ref).statistic))
+                    if "a_fast" in s and col == "tau1_ms":
+                        r["a_fast_median"] = float(s["a_fast"].median())
+                    if "alpha" in s and col == "tauD_ms":
+                        r["alpha_at_bound"] = float((s["alpha"] < 0.601).mean())
+                    if grp == "artifact":
+                        per_seed = s.assign(err=np.abs(np.log(s[col] / med))).groupby("model")["err"].median()
+                        seedstat[(arm, th)] = per_seed.values
+                        r.update(seed_mean=float(per_seed.mean()), seed_std=float(per_seed.std()))
+                rows.append(r)
+        for (arm, th), v in sorted(seedstat.items()):
+            refv = seedstat.get((a.ref_arm, th))
+            if refv is not None and arm != a.ref_arm and len(v) > 1 and len(refv) > 1:
+                lines.append(f"[{fit}] thr {th}: {arm} seeds {np.mean(v):.3f}+-{np.std(v):.3f} vs {a.ref_arm} "
+                             f"{np.mean(refv):.3f}+-{np.std(refv):.3f}  exact permutation p={_perm_p(v, refv):.3f}")
+    R = pd.DataFrame(rows).sort_values(["fit", "group", "thresh", "arm"])
+    pd.set_option("display.width", 250); pd.set_option("display.max_columns", 30)
+    print("\n".join(lines))
     print(R.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
-    R.to_csv(os.path.join(a.out, "report.csv"), index=False)
+    R.to_csv(os.path.join(a.out, a.fits.replace(".csv", "_report.csv")), index=False)
 
 
 def main():
@@ -196,6 +234,9 @@ def main():
         "runs_gpu/zenodo_v4/seltmann/game_s*"])
     ap.add_argument("--ckpt", default="final")
     ap.add_argument("--bin-us", type=float, default=1.0, help="fine bin for correlation (us)")
+    ap.add_argument("--thresh", type=float, nargs="+", default=[0.5], help="prediction thresholds")
+    ap.add_argument("--fits", default="fits.csv", help="output/input csv name under --out")
+    ap.add_argument("--ref-arm", default="fixed_aug_feas", help="report: arm the others are tested against")
     a = ap.parse_args()
     {"inspect": cmd_inspect, "traces": cmd_traces, "predict": cmd_predict,
      "correlate": cmd_correlate, "report": cmd_report}[a.stage](a)
