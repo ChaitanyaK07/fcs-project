@@ -101,6 +101,25 @@ A single agent following the Pontryagin control earns the HJB value. The gap shr
 - **Schedules.** Otto − τ=0.01 and anneal − τ=0.01 are within noise on every metric. This matches the CPU result (E1e): Otto doesn't help.
 - **Downstream.** τ_D error after cut-and-stitch is 0.068–0.077 for every arm; Dice differences don't move τ_D.
 
+**Tier 8 confirmation: 5 seeds, pre-registered endpoints (2026-12-03).** Outputs: `results/e3/compare_5seed_{final,best}.txt`. Endpoints are the per-seed worst set, compared with a permutation test over seeds against `fixed_aug_feas`.
+
+| arm (final ckpt, n=5) | worst held-out | worst catalogue | held-out mean Δ | ID |
+|---|---|---|---|---|
+| fixed_aug_feas | 0.644 ± 0.026 | 0.718 ± 0.019 | (ref) | 0.900 |
+| **game (LP)** | **0.702 ± 0.007** (+0.058, p = 0.007) | **0.790 ± 0.014** (+0.072, p = 0.007) | −0.001 [−0.011, +0.007] | 0.902 |
+| game_mix0.5 | 0.693 ± 0.032 (+0.049, p = 0.055) | 0.778 ± 0.013 (+0.059, p = 0.009) | +0.001 | 0.900 |
+| mfg τ=0.1 | 0.665 ± 0.038 (+0.020, p = 0.37) | 0.747 ± 0.022 (+0.028, p = 0.09) | +0.000 | 0.901 |
+
+- **Game: complete separation.** Every game seed beats every baseline seed on both endpoints:
+  - worst held-out: game 0.690–0.710 vs baseline 0.609–0.673;
+  - worst catalogue: game 0.774–0.809 vs baseline 0.694–0.740.
+- **Robust to checkpoint choice.** The best checkpoint gives the same picture: +0.065 / +0.087, p ≈ 0.01.
+- **Same worst set everywhere.** The worst held-out set is ho_bleach_strong_dim for every arm and seed.
+- **Trace-level check.** On that set: +0.058 [+0.040, +0.077].
+- **Effect size.** It shrank from +0.082 at 3 seeds to +0.058 at 5, but stays significant.
+- **No cost on clean data.** ID and held-out mean are tied.
+- **Verdict.** The pre-registered worst-case claim holds for the LP game on simulated data. Caveat: the gain sits on the bleaching axis and costs shot/dropout robustness (see the per-set table below).
+
 **Corrected re-evaluation (2026-12-03, all 54 runs, testset_version ac2d772212).** This supersedes the dim-set and held-out averages below. All 16 test sets are now visible (vis 0.82–1.0). Outputs: `results/e3/compare_reeval_{final,best}.txt`.
 
 Final checkpoint, 3 seeds, vs `fixed_aug_feas`:

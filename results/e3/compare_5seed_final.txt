@@ -1,0 +1,83 @@
+checkpoint: final
+fixed_aug_feas n=5  id=0.900±0.002  cat_mean=0.868±0.004  cat_worst=0.718±0.019  catdet_mean=0.868±0.004  catdet_worst=0.718±0.019  hodet_mean=0.845±0.003  ho_mean=0.845±0.003  ho_worst=0.644±0.026  tauD_id=0.073±0.003  tauD_dim=0.565±0.008  tauD_ho_c3=0.059±0.001  tauD_ho_c0003=0.030±0.006
+game           n=5  id=0.902±0.002  cat_mean=0.861±0.003  cat_worst=0.790±0.014  catdet_mean=0.861±0.003  catdet_worst=0.790±0.014  hodet_mean=0.844±0.009  ho_mean=0.844±0.009  ho_worst=0.702±0.007  tauD_id=0.069±0.004  tauD_dim=0.530±0.019  tauD_ho_c3=0.058±0.002  tauD_ho_c0003=0.030±0.006
+game_mix0.5    n=5  id=0.900±0.002  cat_mean=0.870±0.004  cat_worst=0.778±0.013  catdet_mean=0.870±0.004  catdet_worst=0.778±0.013  hodet_mean=0.846±0.006  ho_mean=0.846±0.006  ho_worst=0.693±0.032  tauD_id=0.070±0.004  tauD_dim=0.547±0.015  tauD_ho_c3=0.056±0.003  tauD_ho_c0003=0.028±0.006
+mfg_tau0.1     n=5  id=0.901±0.001  cat_mean=0.871±0.002  cat_worst=0.747±0.022  catdet_mean=0.871±0.002  catdet_worst=0.747±0.022  hodet_mean=0.845±0.004  ho_mean=0.845±0.004  ho_worst=0.665±0.038  tauD_id=0.069±0.004  tauD_dim=0.554±0.020  tauD_ho_c3=0.058±0.003  tauD_ho_c0003=0.030±0.006
+baseline       n=3  id=0.899±0.006  cat_mean=0.819±0.002  cat_worst=0.595±0.002  catdet_mean=0.819±0.002  catdet_worst=0.595±0.002  hodet_mean=0.815±0.003  ho_mean=0.815±0.003  ho_worst=0.611±0.002  tauD_id=0.075±0.003  tauD_dim=0.542±0.005  tauD_ho_c3=0.059±0.001  tauD_ho_c0003=0.027±0.008
+
+per-set Dice (seed mean):
+set                    fixed_aug_fe         game  game_mix0.5   mfg_tau0.1     baseline
+id                            0.900        0.902        0.900        0.901        0.899
+dim                           0.889        0.878        0.884        0.888        0.861
+vdim                          0.927        0.922        0.921        0.925        0.921
+bright                        0.862        0.849        0.861        0.867        0.843
+multi                         0.924        0.919        0.922        0.927        0.904
+shot                          0.883        0.828        0.865        0.875        0.829
+bleach                        0.718        0.790        0.778        0.747        0.595
+dropout                       0.828        0.817        0.824        0.823        0.739
+dim_shot                      0.879        0.849        0.867        0.875        0.837
+dim_bleach                    0.901        0.897        0.908        0.915        0.842
+ho_c3                         0.897        0.900        0.901        0.900        0.903
+ho_c0003                      0.898        0.891        0.895        0.906        0.874
+ho_c3_dim                     0.912        0.920        0.914        0.913        0.930
+ho_shot_extreme               0.869        0.836        0.848        0.856        0.827
+ho_bleach_strong_dim          0.644        0.702        0.693        0.665        0.611
+ho_dropout_many_shot          0.849        0.813        0.822        0.831        0.747
+
+paired bootstrap (per-trace Dice, seed-averaged), mean diff [95% CI]:
+  game - fixed_aug_feas [id]: +0.0022 [-0.0003, +0.0060]
+  game - fixed_aug_feas [catalogue]: -0.0068 [-0.0148, +0.0003]
+  game - fixed_aug_feas [catalogue-detectable]: -0.0068 [-0.0148, +0.0003]
+  game - fixed_aug_feas [heldout]: -0.0014 [-0.0107, +0.0072]
+  game - fixed_aug_feas [heldout-detectable]: -0.0014 [-0.0107, +0.0072]
+  game_mix0.5 - fixed_aug_feas [id]: +0.0005 [-0.0035, +0.0045]
+  game_mix0.5 - fixed_aug_feas [catalogue]: +0.0020 [-0.0042, +0.0079]
+  game_mix0.5 - fixed_aug_feas [catalogue-detectable]: +0.0020 [-0.0042, +0.0079]
+  game_mix0.5 - fixed_aug_feas [heldout]: +0.0007 [-0.0063, +0.0072]
+  game_mix0.5 - fixed_aug_feas [heldout-detectable]: +0.0007 [-0.0063, +0.0072]
+  mfg_tau0.1 - fixed_aug_feas [id]: +0.0018 [-0.0001, +0.0050]
+  mfg_tau0.1 - fixed_aug_feas [catalogue]: +0.0034 [-0.0004, +0.0078]
+  mfg_tau0.1 - fixed_aug_feas [catalogue-detectable]: +0.0034 [-0.0004, +0.0078]
+  mfg_tau0.1 - fixed_aug_feas [heldout]: +0.0003 [-0.0048, +0.0052]
+  mfg_tau0.1 - fixed_aug_feas [heldout-detectable]: +0.0003 [-0.0048, +0.0052]
+  baseline - fixed_aug_feas [id]: -0.0005 [-0.0143, +0.0117]
+  baseline - fixed_aug_feas [catalogue]: -0.0489 [-0.0607, -0.0379]
+  baseline - fixed_aug_feas [catalogue-detectable]: -0.0489 [-0.0607, -0.0379]
+  baseline - fixed_aug_feas [heldout]: -0.0297 [-0.0439, -0.0172]
+  baseline - fixed_aug_feas [heldout-detectable]: -0.0297 [-0.0439, -0.0172]
+  game_mix0.5 - game [id]: -0.0018 [-0.0050, +0.0002]
+  game_mix0.5 - game [catalogue]: +0.0088 [+0.0048, +0.0136]
+  game_mix0.5 - game [catalogue-detectable]: +0.0088 [+0.0048, +0.0136]
+  game_mix0.5 - game [heldout]: +0.0020 [-0.0020, +0.0065]
+  game_mix0.5 - game [heldout-detectable]: +0.0020 [-0.0020, +0.0065]
+  mfg_tau0.1 - game [id]: -0.0005 [-0.0027, +0.0009]
+  mfg_tau0.1 - game [catalogue]: +0.0102 [+0.0041, +0.0171]
+  mfg_tau0.1 - game [catalogue-detectable]: +0.0102 [+0.0041, +0.0171]
+  mfg_tau0.1 - game [heldout]: +0.0017 [-0.0049, +0.0090]
+  mfg_tau0.1 - game [heldout-detectable]: +0.0017 [-0.0049, +0.0090]
+  baseline - game [id]: -0.0027 [-0.0182, +0.0091]
+  baseline - game [catalogue]: -0.0421 [-0.0533, -0.0317]
+  baseline - game [catalogue-detectable]: -0.0421 [-0.0533, -0.0317]
+  baseline - game [heldout]: -0.0283 [-0.0401, -0.0176]
+  baseline - game [heldout-detectable]: -0.0283 [-0.0401, -0.0176]
+  mfg_tau0.1 - game_mix0.5 [id]: +0.0013 [-0.0011, +0.0046]
+  mfg_tau0.1 - game_mix0.5 [catalogue]: +0.0015 [-0.0028, +0.0059]
+  mfg_tau0.1 - game_mix0.5 [catalogue-detectable]: +0.0015 [-0.0028, +0.0059]
+  mfg_tau0.1 - game_mix0.5 [heldout]: -0.0003 [-0.0058, +0.0053]
+  mfg_tau0.1 - game_mix0.5 [heldout-detectable]: -0.0003 [-0.0058, +0.0053]
+  baseline - game_mix0.5 [id]: -0.0010 [-0.0165, +0.0114]
+  baseline - game_mix0.5 [catalogue]: -0.0509 [-0.0632, -0.0395]
+  baseline - game_mix0.5 [catalogue-detectable]: -0.0509 [-0.0632, -0.0395]
+  baseline - game_mix0.5 [heldout]: -0.0304 [-0.0433, -0.0182]
+  baseline - game_mix0.5 [heldout-detectable]: -0.0304 [-0.0433, -0.0182]
+  baseline - mfg_tau0.1 [id]: -0.0023 [-0.0187, +0.0106]
+  baseline - mfg_tau0.1 [catalogue]: -0.0523 [-0.0646, -0.0411]
+  baseline - mfg_tau0.1 [catalogue-detectable]: -0.0523 [-0.0646, -0.0411]
+  baseline - mfg_tau0.1 [heldout]: -0.0300 [-0.0428, -0.0191]
+  baseline - mfg_tau0.1 [heldout-detectable]: -0.0300 [-0.0428, -0.0191]
+
+tau_D relative error after cut-and-stitch (median over traces, pooled seeds):
+  id         fixed_aug_feas=0.073  game=0.068  game_mix0.5=0.070  mfg_tau0.1=0.068  baseline=0.073  (uncorrected=0.684)
+  dim        fixed_aug_feas=0.564  game=0.533  game_mix0.5=0.555  mfg_tau0.1=0.563  baseline=0.541  (uncorrected=0.952)
+  ho_c3      fixed_aug_feas=0.058  game=0.057  game_mix0.5=0.058  mfg_tau0.1=0.058  baseline=0.059  (uncorrected=0.839)
+  ho_c0003   fixed_aug_feas=0.030  game=0.031  game_mix0.5=0.031  mfg_tau0.1=0.026  baseline=0.026  (uncorrected=0.758)

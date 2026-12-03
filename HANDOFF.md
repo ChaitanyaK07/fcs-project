@@ -131,16 +131,18 @@ Dice:
 
 ---
 
-## 5. GPU status
+## 5. GPU status (updated 2026-12-03)
 
-- **Tiers 5 and 6 are done** (39 runs, 2026-12-02). Raw logs are on the GitHub branch `results-ep` (`ep_logs.tgz`). Analysis is in `RESULTS_EP.md` §E3 and `results/e3/`.
-- **Headline results:**
-  - The v4 fix removed the ID penalty.
-  - The game is best on the worst detectable template (0.784 vs fixed_aug 0.708) but behind fixed_aug on held-out (−0.013).
-  - Temperature has a monotone effect; Otto and anneal show no gain.
-  - EP prediction confirmed: the slowest mode is real in 24/24 predicted and 0/24 empirical runs, against a 78% surrogate rate. No EP governs the FCS loop.
-- **Not run:** tiers 2–4 (superseded).
-- **Workflow:** Sri syncs code with `git pull` in `~/fcs_robust`, which is a git checkout of the repo. Results go back via a git branch.
+- **Tiers 5–8 are done, 62 runs on the v4 catalogue.** Logs are on the `results-ep` branch (tier5/6, tier7, reeval, tier8 tarballs). Analysis: `RESULTS_EP.md` and `results/e3/`.
+- **Test-set cache bug (fixed).** Tiers 5–7 had originally been scored on stale dim test sets. All runs were re-scored (`testset_version ac2d772212`).
+- **Current verdict (5 seeds), LP game vs fair uniform baseline (`fixed_aug_feas`):**
+  - worst held-out +0.058 (p = 0.007);
+  - worst catalogue +0.072 (p = 0.007), with complete seed separation;
+  - ID and held-out mean tied;
+  - the gain is on the bleaching axis; it costs shot/dropout.
+- **EPs** don't govern the FCS loop: the slowest mode is real in 24/24 predicted and 0/24 empirical runs.
+- **Workflow:** Sri runs `git pull` in `~/fcs_robust` (a checkout of `main`) and pushes result tarballs to the `results-ep` branch. Sri asked to be told what changed and given the pull commands after every push.
+- **Next:** real-data validation (AF488 `.ptu`). Sri gated it on promising simulation results, which are now in.
 
 ## 6. Kill criteria (`PLAN.md`, still in force)
 
