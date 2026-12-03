@@ -101,12 +101,45 @@ A single agent following the Pontryagin control earns the HJB value. The gap shr
 - **Schedules.** Otto − τ=0.01 and anneal − τ=0.01 are within noise on every metric. This matches the CPU result (E1e): Otto doesn't help.
 - **Downstream.** τ_D error after cut-and-stitch is 0.068–0.077 for every arm; Dice differences don't move τ_D.
 
+**Corrected re-evaluation (2026-12-03, all 54 runs, testset_version ac2d772212).** This supersedes the dim-set and held-out averages below. All 16 test sets are now visible (vis 0.82–1.0). Outputs: `results/e3/compare_reeval_{final,best}.txt`.
+
+Final checkpoint, 3 seeds, vs `fixed_aug_feas`:
+
+| arm | ID | catdet mean | catdet worst | held-out mean | held-out worst |
+|---|---|---|---|---|---|
+| fixed_aug_feas | 0.899 | 0.866 | 0.705 | 0.846 | 0.625 |
+| baseline | 0.899 | 0.819 | 0.595 | 0.815 | 0.611 |
+| game (LP) | 0.902 | 0.860 | **0.784** | 0.846 | **0.707** |
+| game_mix0.5 | 0.899 | 0.869 | 0.770 | 0.844 | 0.670 |
+| mfg τ=0.1 | 0.902 | **0.872** | 0.743 | 0.844 | 0.646 |
+| mfg τ=0.03 mix0.25 | 0.902 | 0.870 | 0.758 | 0.845 | 0.661 |
+
+Paired per-trace bootstrap (game − fixed_aug_feas):
+- **Held-out mean:** −0.001 [−0.010, +0.009], i.e. tied.
+- **Per set:**
+  - ho_bleach_strong_dim **+0.082** [+0.061, +0.107]
+  - bleach **+0.078** [+0.040, +0.118]
+  - ho_shot_extreme −0.028
+  - ho_dropout_many_shot −0.040
+  - shot −0.047
+  - dim −0.016; bright −0.018
+
+**Reading.** The game reallocates robustness toward the hardest axis, bleaching. It generalises along that axis to an unseen, stronger shift (bleach k 3–4 vs the catalogue's 0.5–2, plus dim clusters), raising the worst held-out set by +0.08. Mean held-out and ID are unchanged. The cost is the shot and dropout axes.
+
+Kill-criteria reading: the game now beats the fair baseline on both worst-case endpoints (catalogue and held-out) with no ID or mean cost, so row 2 no longer applies. Caveats:
+- the held-out worst set lies on the same axis as the catalogue's worst template;
+- 3 seeds only.
+
+Tier 8 adds seeds 3–4 for confirmation. Its primary endpoints, ho_worst and catdet_worst vs fixed_aug_feas, are fixed before those runs.
+
+mfg τ=0.1 is the most balanced arm: catdet mean +0.007 [+0.002, +0.013], held-out mean −0.002 (n.s.), bleach +0.037, ho_bleach_strong_dim +0.021.
+
 **Bug found 2026-12-03 (affects dim sets only).** `evaluate.py` cached test sets per bank and label, not per template definition. Tiers 5–7 trained on v4's bank-calibrated dim templates, but were scored on tier-1 (absolute-scale) test sets for 6 sets: dim, vdim, dim_shot, dim_bleach, ho_c3_dim and ho_bleach_strong_dim. Their "invisibility" (vis 0.05–0.31) is an artefact of that.
 - All other sets are unaffected, including every visible held-out set used below.
 - Fix: the cache is now keyed by a hash of all template definitions, and each `eval_*.json` records `testset_version`.
 - `configs/reeval.sh` re-scores finished runs. Averages that include the dim sets are pending re-evaluation.
 
-**Tier 7 (coverage vs worst case, 15 runs).** None of these arms beats a fair uniform baseline on the visible held-out sets. The fair baseline is `fixed_aug_feas`, uniform over visible templates, with held-out-detectable 0.883. Final checkpoint vs fixed_aug_feas:
+**Tier 7 (coverage vs worst case, 15 runs; numbers here are from the pre-correction scoring, held-out on 4 sets).** None of these arms beats a fair uniform baseline on the visible held-out sets. The fair baseline is `fixed_aug_feas`, uniform over visible templates, with held-out-detectable 0.883. Final checkpoint vs fixed_aug_feas:
 - `game_mix0.5`: −0.014 [−0.025, −0.005]
 - `mfg_tau0.03_mix0.25`: −0.009 [−0.020, −0.001]
 - `mfg_tau0.03_mix0.5`: −0.014

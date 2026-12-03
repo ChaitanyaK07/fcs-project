@@ -15,6 +15,7 @@ tier5  exceptional-point study (v4 visibility-fixed catalogue), 3 seeds:
 tier6  MFG follower at kappa = 0.1, tau 0.005/0.02/0.05/0.1, 3 seeds
 tier7  coverage vs worst case, 3 seeds: fixed_aug over visible templates only;
        LP game and MFG followers mixed 25-50% with uniform coverage
+tier8  confirmation: seeds 3-4 for fixed_aug_feas, game, game_mix0.5, mfg_tau0.1
 tier4  game hyperparameter sweep, Seltmann labels, 3 seeds:
        lam 0.3 / 0.7, eps_A 0 / 0.05, w_vis 0.5 / 2, lp-every 20 / 150, visibility-only cost
 """
@@ -68,6 +69,16 @@ COVER = {
     "mfg_tau0.03_mix0.5": "--arm game --follower mfg --mfg-tau 0.03 --mix-uniform 0.5 --oracle-every 0",
     "mfg_tau0.01_mix0.5": "--arm game --follower mfg --mfg-tau 0.01 --mix-uniform 0.5 --oracle-every 0",
 }
+# tier 8: confirmation with seeds 3-4 (-> 5 seeds) for the arms that matter after
+# the corrected re-evaluation. Pre-registered primary endpoints: worst held-out
+# set (ho_worst) and worst detectable catalogue set (catdet_worst) vs
+# fixed_aug_feas; secondary: held-out mean, ID Dice.
+CONFIRM = {
+    "fixed_aug_feas": COVER["fixed_aug_feas"],
+    "game": "--arm game --follower lp",
+    "game_mix0.5": COVER["game_mix0.5"],
+    "mfg_tau0.1": EP["mfg_tau0.1"],
+}
 SWEEP = {
     "game_lam03": "--arm game --lam 0.3",
     "game_lam07": "--arm game --lam 0.7",
@@ -106,6 +117,8 @@ def main():
             for s in SEEDS3 for n, e in EP_SLOW.items()],
         7: [line(n, e, s, "seltmann").replace(f"--out {root}/", f"--out {root}_v4/")
             for s in SEEDS3 for n, e in COVER.items()],
+        8: [line(n, e, s, "seltmann").replace(f"--out {root}/", f"--out {root}_v4/")
+            for s in (3, 4) for n, e in CONFIRM.items()],
     }
     for k, lines in tiers.items():
         fn = os.path.join(here, f"{pre}tier{k}.txt")
