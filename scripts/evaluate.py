@@ -16,7 +16,13 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from fcsr.artifacts import CATALOGUE, HELDOUT, SELTMANN, Bank, Template, make_eval_set  # noqa: E402
+from fcsr.artifacts import (CATALOGUE, HELDOUT, SELTMANN, Bank, Template,  # noqa: E402
+                            catalogue_hash, make_eval_set)
+
+# Test-set cache key: includes a hash of every template definition, so a change
+# to the catalogue (e.g. v4's bank-calibrated "relative" scales) can never be
+# scored on stale cached test sets again. (Tiers 5-7 were, for the 6 dim sets.)
+TESTSET_VERSION = catalogue_hash(list(CATALOGUE) + list(HELDOUT) + [Template("id")])
 from fcsr.metrics import downstream_errors, seg_metrics  # noqa: E402
 from fcsr.model import UNet1D  # noqa: E402
 
@@ -86,7 +92,7 @@ def main():
                 banks[bank_path] = Bank(bank_path)
             stem = os.path.join(os.path.dirname(bank_path),
                                 os.path.basename(os.path.splitext(bank_path)[0]).replace("bank", "testsets", 1))
-            path = f"{stem}_{label}.pkl"
+            path = f"{stem}_{label}_{TESTSET_VERSION}.pkl"
             cache[key] = build_testsets(banks[bank_path], label, a.n_id, a.n_per, path)
         return cache[key]
 
@@ -110,7 +116,7 @@ def main():
         model.load_state_dict(torch.load(os.path.join(run, f"{a.ckpt}.pt"), map_location=device))
         res = eval_probs(sets_for(args.get("bank", a.bank), args.get("label", "seltmann")),
                          lambda x: predict(model, x, device, a.bs))
-        json.dump(dict(results=res, label=args.get("label", "seltmann")),
+        json.dump(dict(results=res, label=args.get("label", "seltmann"), testset_version=TESTSET_VERSION),
                   open(os.path.join(run, f"eval_{a.ckpt}.json"), "w"))
         print(run, {k: round(v["dice"], 3) for k, v in res.items()}, flush=True)
 

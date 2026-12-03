@@ -101,6 +101,24 @@ A single agent following the Pontryagin control earns the HJB value. The gap shr
 - **Schedules.** Otto − τ=0.01 and anneal − τ=0.01 are within noise on every metric. This matches the CPU result (E1e): Otto doesn't help.
 - **Downstream.** τ_D error after cut-and-stitch is 0.068–0.077 for every arm; Dice differences don't move τ_D.
 
+**Bug found 2026-12-03 (affects dim sets only).** `evaluate.py` cached test sets per bank and label, not per template definition. Tiers 5–7 trained on v4's bank-calibrated dim templates, but were scored on tier-1 (absolute-scale) test sets for 6 sets: dim, vdim, dim_shot, dim_bleach, ho_c3_dim and ho_bleach_strong_dim. Their "invisibility" (vis 0.05–0.31) is an artefact of that.
+- All other sets are unaffected, including every visible held-out set used below.
+- Fix: the cache is now keyed by a hash of all template definitions, and each `eval_*.json` records `testset_version`.
+- `configs/reeval.sh` re-scores finished runs. Averages that include the dim sets are pending re-evaluation.
+
+**Tier 7 (coverage vs worst case, 15 runs).** None of these arms beats a fair uniform baseline on the visible held-out sets. The fair baseline is `fixed_aug_feas`, uniform over visible templates, with held-out-detectable 0.883. Final checkpoint vs fixed_aug_feas:
+- `game_mix0.5`: −0.014 [−0.025, −0.005]
+- `mfg_tau0.03_mix0.25`: −0.009 [−0.020, −0.001]
+- `mfg_tau0.03_mix0.5`: −0.014
+- `mfg_tau0.01_mix0.5`: −0.027
+- LP game: −0.023
+
+The mixes keep part of the worst-template gain (0.74–0.77 vs 0.705).
+
+Training-mass audit:
+- The LP attacker gave shot 0.0% and dropout 0.6% of training mass; it spent it on bleach (16%), on oracle templates (13%) and on extra base_c01 (+14%).
+- The oracle's added templates sit at the dim corner (log10 scale 1.95) with bleach 2.0.
+
 **Visible-only held-out sets.** Two held-out sets are mostly invisible (ho_c3_dim 0.28, ho_bleach_strong_dim 0.11). On the 4 visible ones, fixed_aug leads every game:
 - game − fixed_aug: −0.020 [−0.033, −0.010]
 - MFG τ=0.01: −0.019; Otto: −0.018; κ=0.1, τ=0.1: −0.013 [−0.026, −0.001]
