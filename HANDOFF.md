@@ -142,7 +142,13 @@ Dice:
   - the gain is on the bleaching axis; it costs shot/dropout.
 - **EPs** don't govern the FCS loop: the slowest mode is real in 24/24 predicted and 0/24 empirical runs.
 - **Workflow:** Sri runs `git pull` in `~/fcs_robust` (a checkout of `main`) and pushes result tarballs to the `results-ep` branch. Sri asked to be told what changed and given the pull commands after every push.
-- **Next:** real-data validation (AF488 `.ptu`). Sri gated it on promising simulation results, which are now in.
+- **Real data (AF488 ± DiO-LUV, 864 .ptu files).** Pipeline: `scripts/realdata.py`, with stages traces / predict / correlate / report.
+  - Zero false positives on the clean control.
+  - Correction removes about 60% of the log-bias of the dye transit time.
+  - At matched data removal, the game is no better than fixed_aug_feas.
+  - The residual is under-segmented dim vesicle signal.
+  - See `RESULTS_EP.md` § Real data.
+- **Next lever:** train with physical (tail-covering) labels, then redo the real-data run.
 
 ## 6. Kill criteria (`PLAN.md`, still in force)
 

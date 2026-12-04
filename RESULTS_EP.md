@@ -220,3 +220,39 @@ The losses are concentrated in shot_extreme (−0.025) and dropout_many_shot (�
 
   Exact permutation test, game vs fixed_aug_feas: p = 0.12. That is a trend only. (A file-level Wilcoxon gives p ≈ 1e-66 but ignores seed variance; don't use it.)
 - **Caveat that invalidates the absolute τ_D numbers.** On 100% of corrected artifact recordings, the anomalous exponent sits at its lower bound (α = 0.6). The one-species model is absorbing a residual slow component (dim DiO-LUVs, expected τ_D ≈ 3 ms). The v2 run adds a two-species fit (fast dye + slow component) and a threshold sweep (0.5 / 0.2 / 0.1).
+
+**v2 results** (`results/realdata/report_v2.csv`; thresholds 0.5 / 0.2 / 0.1; one- and two-species fits; 2026-12-04):
+
+**1. Clean control.** Every model and threshold flags 0.0%.
+- one-species τ_D = 36.0 µs;
+- two-species fast component = 32.7 µs, with a_fast = 0.91 and a slow term pinned at 0.3 ms (2D-model / triplet residue; identical for every arm, so comparisons stay consistent).
+
+**2. Two-species fit (dye component), corrected vs clean 32.7 µs.**
+
+| | uncorrected | threshold 0.5 | threshold 0.1 |
+|---|---|---|---|
+| dye τ | 74 µs | 45.9–46.4 µs | 44.1–44.6 µs |
+| a_fast | 0.19 | 0.68–0.70 | 0.71–0.75 |
+
+- Correction removes about 60% of the log-bias (0.82 → 0.30–0.35).
+- A slow component (vesicles) remains at 25–30% amplitude.
+- No arm differs (p ≥ 0.3).
+
+**3. One-species fit.**
+- Lower thresholds help every arm. For fixed_aug_feas, median |log ratio| goes 1.41 → 1.06 → 0.87 at 0.5 / 0.2 / 0.1.
+- The game is lower at every threshold (1.18 / 0.87 / 0.68; seed p ≈ 0.11–0.13).
+- **But the game also removes more data** (9.7 / 11.3 / 12.5% vs 8.7 / 10.1 / 11.2%). Interpolated at matched removal (10% and 11%), the game is not better:
+  - one-species: 1.149 vs 1.117 (p = 0.46);
+  - two-species: 0.334 vs 0.328 (p = 0.11).
+- The apparent real-data advantage is flagging sensitivity, not better localisation.
+
+**4. Interpretation.** The residual bias is under-segmented dim vesicle signal:
+- every model improves monotonically as more is cut;
+- a_fast stays below 0.75.
+
+This matches the earlier finding that Seltmann-style labels (unscaled cluster > 0.04) don't cover artifact tails. Next lever: train with tail-covering (physical) labels.
+
+**Real-data verdict.**
+- The U-Net correction works: zero false positives; uncorrected 7.45 ms → ~45 µs dye component.
+- It is incomplete.
+- The game's simulated worst-case gain does **not** carry over as a real-data advantage at matched removal.
