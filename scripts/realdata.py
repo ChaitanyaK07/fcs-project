@@ -101,7 +101,13 @@ def cmd_predict(a):
         name = os.path.basename(run.rstrip("/"))
         outp = os.path.join(a.out, "masks", f"{name}.npz")
         if os.path.exists(outp):
-            continue
+            with np.load(outp) as old:
+                prev = str(old["__run__"]) if "__run__" in old else None
+            same = (prev == os.path.abspath(run)) if prev else ("/seltmann/" in run)
+            if same:
+                continue
+            raise SystemExit(f"{outp} was written by another run ({prev or 'a seltmann run'}), not {run}. "
+                             f"Use a separate --out (symlink its traces/ dir) for this set of runs.")
         args = json.load(open(os.path.join(run, "train_log.json")))["args"]
         model = UNet1D(args["levels"], args["ff"], 2, args["norm"], args["max_filters"]).to(dev)
         model.load_state_dict(torch.load(os.path.join(run, f"{a.ckpt}.pt"), map_location=dev))
@@ -111,7 +117,7 @@ def cmd_predict(a):
             for k, tr in traces.items():
                 x = torch.from_numpy(robust_scale(tr.astype(np.float64))[None, None]).to(dev)
                 probs[k] = torch.sigmoid(model(x)).cpu().numpy()[0, 0].astype(np.float16)
-        np.savez_compressed(outp, **probs)
+        np.savez_compressed(outp, __run__=np.array(os.path.abspath(run)), **probs)
         frac = {g: float(np.mean([np.mean(v >= 0.5) for kk, v in probs.items() if kk.startswith(g)] or [np.nan]))
                 for g in ("clean", "artifact")}
         print(f"  {name}: flagged fraction clean {frac['clean']:.4f}  artifact {frac['artifact']:.4f}", flush=True)
