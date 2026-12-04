@@ -16,6 +16,7 @@ tier6  MFG follower at kappa = 0.1, tau 0.005/0.02/0.05/0.1, 3 seeds
 tier7  coverage vs worst case, 3 seeds: fixed_aug over visible templates only;
        LP game and MFG followers mixed 25-50% with uniform coverage
 tier8  confirmation: seeds 3-4 for fixed_aug_feas, game, game_mix0.5, mfg_tau0.1
+tier9  physical (tail-covering) labels: baseline, fixed_aug_feas, game x 3 seeds
 tier4  game hyperparameter sweep, Seltmann labels, 3 seeds:
        lam 0.3 / 0.7, eps_A 0 / 0.05, w_vis 0.5 / 2, lp-every 20 / 150, visibility-only cost
 """
@@ -79,6 +80,15 @@ CONFIRM = {
     "game_mix0.5": COVER["game_mix0.5"],
     "mfg_tau0.1": EP["mfg_tau0.1"],
 }
+# tier 9: tail-covering (physical) labels. Real-data v2 showed the residual
+# transit-time bias is under-segmented dim vesicle signal (every model improves
+# monotonically as more is cut), matching the simulator finding that Seltmann
+# labels (unscaled cluster > 0.04) miss artifact tails.
+PHYS = {
+    "baseline": "--arm baseline",
+    "fixed_aug_feas": COVER["fixed_aug_feas"],
+    "game": "--arm game --follower lp",
+}
 SWEEP = {
     "game_lam03": "--arm game --lam 0.3",
     "game_lam07": "--arm game --lam 0.7",
@@ -119,6 +129,8 @@ def main():
             for s in SEEDS3 for n, e in COVER.items()],
         8: [line(n, e, s, "seltmann").replace(f"--out {root}/", f"--out {root}_v4/")
             for s in (3, 4) for n, e in CONFIRM.items()],
+        9: [line(n, e, s, "physical").replace(f"--out {root}/", f"--out {root}_v4/")
+            for s in SEEDS3 for n, e in PHYS.items()],
     }
     for k, lines in tiers.items():
         fn = os.path.join(here, f"{pre}tier{k}.txt")
