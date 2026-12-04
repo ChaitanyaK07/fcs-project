@@ -256,3 +256,37 @@ This matches the earlier finding that Seltmann-style labels (unscaled cluster > 
 - The U-Net correction works: zero false positives; uncorrected 7.45 ms → ~45 µs dye component.
 - It is incomplete.
 - The game's simulated worst-case gain does **not** carry over as a real-data advantage at matched removal.
+
+## Tier 9: physical (tail-covering) labels (2026-12-04)
+
+Same three arms as tier 8 (baseline, fixed_aug_feas, LP game), trained with `--label physical` (artifact > 0.5·σ_noise), 3 seeds each. Logs: `results-ep` branch, `tier9_logs.tgz`, `tier9_real.tgz`. Tables: `results/realdata/report_tier9_vs_v2.csv` (arm × threshold) and `report_tier9_vs_v2_seeds.csv` (per seed).
+
+**Simulated (physical-label test sets, final ckpt, `scripts/compare.py`).**
+- ID Dice tied (0.870–0.873).
+- fixed_aug_feas is best: worst catalogue 0.729, worst held-out 0.782, held-out mean 0.844.
+- Game: worst catalogue 0.748 ± 0.018 (slightly above fixed_aug_feas), but worst held-out 0.741 and held-out mean 0.826. Paired bootstrap game − fixed_aug_feas: catalogue −0.010 [−0.016, −0.004], held-out −0.019 [−0.028, −0.011].
+- **Under physical labels the game's tier-8 worst-case advantage disappears.** The tier-8 gain is specific to Seltmann labels.
+
+**Real data (864 `.ptu`, same traces and fits as v2; clean reference 2sp τ = 32.7 µs, a_fast 0.913; 1sp τ = 36.0 µs).**
+
+| model (labels) | thr | removed | 2sp |log ratio| | a_fast | 2sp τ (µs) | 1sp |log ratio| |
+|---|---|---|---|---|---|---|
+| uncorrected | — | 0 | 0.864 | 0.19 | — | 5.33 |
+| best Seltmann (game) | 0.1 | 12.5% | 0.301 | 0.75 | 44.2 | 0.71 |
+| physical baseline | 0.1 | 19.1% | 0.253 | 0.80 | 42.1 | 0.37 |
+| physical game | 0.1 | 19.9% | 0.256 | 0.81 | 42.3 | 0.26 |
+| **physical fixed_aug_feas** | 0.1 | 31.2% | **0.196** | **0.88** | 39.8 | **0.14** |
+
+- Clean control: ≤ 0.07% of bins flagged by any physical model at any threshold, so still effectively no false positives.
+- Physical fixed_aug_feas vs the best Seltmann setting (game @ 0.1), seed level: 2sp error 0.196 vs 0.301, exact permutation p = 0.018 (3 vs 5 seeds).
+- Physical game vs physical fixed_aug_feas @ 0.1: 0.256 vs 0.196, p = 0.10 (the smallest p possible with 3 vs 3 seeds).
+- **Matched removal, within file.** Per artifact file, Δerror (physical − Seltmann, same arm) regressed on Δremoved:
+  - game (physical @0.5 vs Seltmann @0.1, mean Δremoved +1.6 pp, 251 files matched within 2 pp): median Δ(2sp error) +0.002; intercept +0.009 [+0.006, +0.012];
+  - baseline: intercept +0.031 [+0.023, +0.040];
+  - fixed_aug_feas: intercept +0.042 [+0.020, +0.070] (an extrapolation: only 2 files matched within 2 pp).
+  - So at equal removal, physical-label masks are **not** better placed than Seltmann masks. The real-data gain comes from flagging more (the tails), which Seltmann-label models cannot do by lowering the threshold (they top out at ~11–12%).
+
+**Tier-9 verdict.**
+- Physical labels move the real-data operating point substantially (2sp error 0.30 → 0.20, a_fast 0.75 → 0.88, clean 0.91) with no clean false positives. This is the best real-data result so far.
+- The mechanism is coverage, not better localisation. Untested control: dilate Seltmann masks to the same removal fraction.
+- The game adds nothing under physical labels, in simulation or on real data. fixed_aug_feas is the arm to use.

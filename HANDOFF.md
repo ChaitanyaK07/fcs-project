@@ -148,7 +148,8 @@ Dice:
   - At matched data removal, the game is no better than fixed_aug_feas.
   - The residual is under-segmented dim vesicle signal.
   - See `RESULTS_EP.md` § Real data.
-- **Next lever:** train with physical (tail-covering) labels, then redo the real-data run.
+- **Tier 9 (physical labels, done 2026-12-04).** Best real-data result: physical fixed_aug_feas @0.1 gives 2sp error 0.196 vs 0.301 for the best Seltmann setting (p = 0.018), a_fast 0.88 vs clean 0.91, and no clean false positives. But it removes 31% of bins, and at equal removal per file it is not better placed than Seltmann masks: the gain is coverage. Under physical labels the game loses its simulated worst-case edge and is no better on real data. See `RESULTS_EP.md` § Tier 9.
+- **Gotcha:** physical and Seltmann runs share run names, so real-data masks for the physical runs live in `results/realdata_phys/` (traces symlinked). `predict` now refuses to reuse a mask written by another run (`48a2ec9`).
 
 ## 6. Kill criteria (`PLAN.md`, still in force)
 
