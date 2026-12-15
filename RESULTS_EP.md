@@ -290,3 +290,28 @@ Same three arms as tier 8 (baseline, fixed_aug_feas, LP game), trained with `--l
 - Physical labels move the real-data operating point substantially (2sp error 0.30 → 0.20, a_fast 0.75 → 0.88, clean 0.91) with no clean false positives. This is the best real-data result so far.
 - The mechanism is coverage, not better localisation. Untested control: dilate Seltmann masks to the same removal fraction.
 - The game adds nothing under physical labels, in simulation or on real data. fixed_aug_feas is the arm to use.
+
+## Tier 10: downstream-payoff game (pre-registered 2026-12-15, before any run)
+
+**Why.** Under physical labels the Dice-payoff game lost to uniform augmentation (tier 9). On real data, what limits the correction is artifact signal that survives cut-and-stitch, not segmentation Dice. So the attacker is now scored by downstream damage (`fcsr/payoff.py`, `--payoff`):
+- `resid`: the share of the stitched trace's variance that is still artifact, Var_kept(art) / Var_kept(x), with kept = p < 0.5.
+- `tau`: |log(τ_D corrected / τ_D molecules-only)|, clipped at 2; one-species fit on full-length traces of molecule groups with τ_D ≥ 3 ms.
+- Both are divided by the catalogue's current maximum at each solve, so they stay O(1) against the plausibility cost. The QPSO oracle uses the same payoff and scale.
+
+Everything else is identical to tier 9 (physical labels, LP follower, oracle every 5 epochs, same budget).
+
+**Runs (14).** game_resid and game_tau × seeds 0–4, plus seeds 3–4 of fixed_aug_feas and the Dice game, so every comparison is 5 vs 5 seeds. Control: mask dilation (±5/15/40 ms) of the Seltmann-label fixed_aug_feas masks at threshold 0.1, seeds 0–4.
+
+**Primary endpoint.** Real data, two-species dye-τ error (median |log ratio| vs the clean 32.7 µs) per seed at threshold 0.1: game_resid vs physical fixed_aug_feas, exact two-sided permutation test over seeds (α = 0.05).
+
+**Co-primary.** The same comparison at matched removal: per file, Δerror regressed on Δremoved; the intercept's 95% bootstrap CI must exclude 0 in the game's favour.
+
+**Secondary.**
+- game_tau on the same two endpoints;
+- simulated worst held-out Dice vs fixed_aug_feas (5 vs 5);
+- dilation control: does a widened Seltmann mask match physical fixed_aug_feas at equal removal?
+
+**Decision rule.**
+- If game_resid wins on both primary endpoints, the FCS application gets a positive game result.
+- If it wins only on the unmatched endpoint, it is coverage again and the claim is dropped.
+- If neither, the game claim for the FCS application is dropped and tier 10 is reported as a negative result.

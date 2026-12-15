@@ -10,6 +10,8 @@ c_j      : plausibility cost = structural cost + w_vis * (1 - visible fraction).
            cannot see (pilot failure mode: QPSO drove the attacker to
            near-invisible, label-noise artifacts).
 A_j      : attacker payoff = D_j - c_j.
+           --payoff dice (default) uses the segmentation loss for D_j; resid and
+           tau use downstream damage after cut-and-stitch (fcsr/payoff.py).
 
 Followers (re-solved every --lp-every leader steps, not once per epoch):
   lp      pessimistic near-best response
@@ -34,6 +36,8 @@ from scipy.optimize import linprog
 
 from .artifacts import P_DIM, Template, make_batch, template_from_point
 from .model import bce_dice_loss
+from .payoff import payoff as downstream_payoff
+from .payoff import sample_raw
 from .qpso import make_qpso
 
 
@@ -141,13 +145,20 @@ class Follower:
 class ProbeSet:
     """Frozen per-template probe batches + visibility (common random numbers)."""
 
-    def __init__(self, bank, n, crop, label, device, seed=5000):
+    def __init__(self, bank, n, crop, label, device, seed=5000, kind="dice"):
         self.bank, self.n, self.crop, self.label, self.device, self.seed = \
             bank, n, crop, label, device, seed
+        self.kind = kind
         self.items, self.vis = [], []
 
     def add(self, t: Template):
         rng = np.random.default_rng(self.seed + 1000 * len(self.items))
+        if self.kind != "dice":
+            it = sample_raw(self.bank, t, rng, self.n, self.crop, self.label, self.kind)
+            it["x_t"] = torch.from_numpy(it["x"]).to(self.device)
+            self.items.append(it)
+            self.vis.append(it["vis"])
+            return
         x, y, _, v = make_batch(self.bank, [t], [1.0], "train", rng, self.n, self.crop,
                                 self.label, return_vis=True)
         self.items.append((torch.from_numpy(x).to(self.device), torch.from_numpy(y).to(self.device)))
@@ -158,6 +169,10 @@ class ProbeSet:
 def loss_vector(model, probe: ProbeSet, bs: int = 16) -> np.ndarray:
     was = model.training
     model.eval()
+    if probe.kind != "dice":
+        out = [downstream_payoff(model, it, probe.kind, probe.device, bs=bs) for it in probe.items]
+        model.train(was)
+        return np.array(out)
     out = []
     for x, y in probe.items:
         out.append(float(bce_dice_loss(torch.cat([model(x[i:i + bs]) for i in range(0, len(x), bs)]), y)))
@@ -177,8 +192,11 @@ class QPSOOracle:
     D(p) - c_struct(p) - w_vis (1 - vis(p)) on a fixed probe draw."""
 
     def __init__(self, bank, label, device, w_vis, n_probe=12, crop=4096, particles=10,
-                 iters=6, variant="laughlin_qpso", seed=0, struct_scale=1.0, vis_min=0.0):
+                 iters=6, variant="laughlin_qpso", seed=0, struct_scale=1.0, vis_min=0.0,
+                 kind="dice"):
         self.bank, self.label, self.device, self.w_vis = bank, label, device, w_vis
+        self.kind = kind
+        self.norm = 1.0          # downstream payoffs are divided by the catalogue's current max damage
         self.struct_scale = struct_scale
         self.vis_min = vis_min
         self.n_probe, self.crop, self.seed = n_probe, crop, seed
@@ -190,12 +208,17 @@ class QPSOOracle:
         was = model.training
         model.eval()
         rng = np.random.default_rng(seed)
-        x, y, _, v = make_batch(self.bank, [t], [1.0], "train", rng, self.n_probe, self.crop,
-                                self.label, return_vis=True)
-        d = float(bce_dice_loss(model(torch.from_numpy(x).to(self.device)),
-                                torch.from_numpy(y).to(self.device)))
+        if self.kind != "dice":
+            it = sample_raw(self.bank, t, rng, self.n_probe, self.crop, self.label, self.kind)
+            d = downstream_payoff(model, it, self.kind, self.device) / self.norm
+            vis = it["vis"]
+        else:
+            x, y, _, v = make_batch(self.bank, [t], [1.0], "train", rng, self.n_probe, self.crop,
+                                    self.label, return_vis=True)
+            d = float(bce_dice_loss(model(torch.from_numpy(x).to(self.device)),
+                                    torch.from_numpy(y).to(self.device)))
+            vis = float(v.mean())
         model.train(was)
-        vis = float(v.mean())
         pen = 10.0 if vis < self.vis_min else 0.0          # hard visibility floor
         return d - self.struct_scale * t.cost - self.w_vis * (1.0 - vis) - pen
 

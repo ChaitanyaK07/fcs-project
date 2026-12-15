@@ -39,6 +39,22 @@ def predict(model, x, device, bs=8, amp=False):
     return np.concatenate(out)[:, 0]
 
 
+def damage(model, probe, oracle=None):
+    """D_j for the follower. Downstream payoffs are normalised by the catalogue's
+    current maximum so they stay O(1) against the plausibility cost as the model
+    improves (raw resid damage of a trained model is ~0.01-0.1); the oracle is put
+    on the same scale. Dice payoffs are left as they were in tiers 1-9."""
+    D = loss_vector(model, probe)
+    if probe.kind != "dice":
+        m = float(D.max())
+        m = m if m > 1e-9 else 1.0
+        D = D / m
+        if oracle is not None:
+            oracle.norm = m
+        return D, m
+    return D, 1.0
+
+
 def _pad_to(v, n):
     v = np.asarray(v, float)[:n]
     return np.concatenate([v, np.zeros(n - len(v))])
@@ -101,6 +117,8 @@ def parse():
                     help="scale on hand-set template costs (0 = visibility-only plausibility)")
     ap.add_argument("--lp-every", type=int, default=20, help="re-solve follower every k leader steps")
     ap.add_argument("--probe-n", type=int, default=16)
+    ap.add_argument("--payoff", default="dice", choices=["dice", "resid", "tau"],
+                    help="what D_j measures: segmentation loss, or downstream damage (fcsr/payoff.py)")
     ap.add_argument("--probe-crop", type=int, default=4096)
     # oracle
     ap.add_argument("--oracle-every", type=int, default=3, help="QPSO double-oracle round every k epochs (0=off)")
@@ -155,13 +173,13 @@ def main():
         follower = Follower(a.follower, a.eps_A, not a.no_cesaro, a.hedge_eta, a.dro_tau, a.floor,
                             tau_fn=tfn, mfg_kappa=a.mfg_kappa, mfg_rho=a.mfg_rho, mfg_dt=a.mfg_dt)
         traj_y, traj_D = [], []
-        probe = ProbeSet(bank, a.probe_n, a.probe_crop, a.label, device)
+        probe = ProbeSet(bank, a.probe_n, a.probe_crop, a.label, device, kind=a.payoff)
         for t in cat:
             probe.add(t)
         oracle = QPSOOracle(bank, a.label, device, a.w_vis, crop=a.probe_crop,
                             particles=a.oracle_particles, iters=a.oracle_iters,
                             seed=a.seed, struct_scale=a.struct_cost_scale,
-                            vis_min=a.vis_min) if a.oracle_every else None
+                            vis_min=a.vis_min, kind=a.payoff) if a.oracle_every else None
 
     log_f = open(os.path.join(a.out, "history.jsonl"), "w")
     solves_f = open(os.path.join(a.out, "solves.jsonl"), "w")
@@ -175,7 +193,7 @@ def main():
         base_w = is_base(templates) / is_base(templates).sum()
 
         if game and oracle and ep > 0 and ep % a.oracle_every == 0:
-            D = loss_vector(model, probe)
+            D, _ = damage(model, probe, oracle)
             A = D - plausibility(templates, probe.vis, a.w_vis, a.struct_cost_scale)
             p, t_new, v_search, v_fresh, q = oracle.search(model, ep)
             o = dict(params=t_new.key(), payoff_search=v_search, payoff_fresh=v_fresh,
@@ -200,7 +218,7 @@ def main():
         losses, n_tpl = [], np.zeros(len(templates) + 64)
         for s in range(a.steps):
             if game and step % a.lp_every == 0:
-                D = loss_vector(model, probe)
+                D, dnorm = damage(model, probe)
                 c = plausibility(templates, probe.vis, a.w_vis, a.struct_cost_scale)
                 feas = (np.array(probe.vis) >= a.vis_min) | (is_base(templates) > 0)
                 y_cur, diag = follower.update(D, D - c, feas)
@@ -212,6 +230,7 @@ def main():
                 state.set_weights((1 - lam_t) * base_w + lam_t * y_play)
                 solves_f.write(json.dumps(dict(step=step, epoch=ep, D=D.round(4).tolist(),
                                                c=c.round(4).tolist(), y=y_cur.round(4).tolist(),
+                                               dnorm=round(dnorm, 6),
                                                **diag)) + "\n")
             xb, yb, jb = next(it)
             xb, yb = xb.to(device, non_blocking=True), yb.to(device, non_blocking=True)

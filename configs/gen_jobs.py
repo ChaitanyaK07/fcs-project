@@ -17,6 +17,7 @@ tier7  coverage vs worst case, 3 seeds: fixed_aug over visible templates only;
        LP game and MFG followers mixed 25-50% with uniform coverage
 tier8  confirmation: seeds 3-4 for fixed_aug_feas, game, game_mix0.5, mfg_tau0.1
 tier9  physical (tail-covering) labels: baseline, fixed_aug_feas, game x 3 seeds
+tier10 downstream-payoff game (resid, tau) x 5 seeds, + seeds 3-4 of fixed_aug_feas and game
 tier4  game hyperparameter sweep, Seltmann labels, 3 seeds:
        lam 0.3 / 0.7, eps_A 0 / 0.05, w_vis 0.5 / 2, lp-every 20 / 150, visibility-only cost
 """
@@ -89,6 +90,17 @@ PHYS = {
     "fixed_aug_feas": COVER["fixed_aug_feas"],
     "game": "--arm game --follower lp",
 }
+# tier 10: downstream-payoff game (physical labels). Tier 9: under physical labels
+# the Dice-payoff game lost to uniform augmentation, and on real data the gain
+# came from coverage, not placement. Here the attacker is scored by downstream
+# damage after cut-and-stitch (fcsr/payoff.py): resid = surviving artifact
+# variance share, tau = |log tau_D ratio|. 5 seeds each; fixed_aug_feas and the
+# Dice game get seeds 3-4 so every comparison is 5 vs 5 (exact permutation
+# p can reach 0.008; with 3 vs 3 it cannot go below 0.1).
+DOWNSTREAM = {
+    "game_resid": "--arm game --follower lp --payoff resid",
+    "game_tau": "--arm game --follower lp --payoff tau",
+}
 SWEEP = {
     "game_lam03": "--arm game --lam 0.3",
     "game_lam07": "--arm game --lam 0.7",
@@ -131,6 +143,10 @@ def main():
             for s in (3, 4) for n, e in CONFIRM.items()],
         9: [line(n, e, s, "physical").replace(f"--out {root}/", f"--out {root}_v4/")
             for s in SEEDS3 for n, e in PHYS.items()],
+        10: [line(n, e, s, "physical").replace(f"--out {root}/", f"--out {root}_v4/")
+             for s in SEEDS5 for n, e in DOWNSTREAM.items()]
+            + [line(n, PHYS[n], s, "physical").replace(f"--out {root}/", f"--out {root}_v4/")
+               for s in (3, 4) for n in ("fixed_aug_feas", "game")],
     }
     for k, lines in tiers.items():
         fn = os.path.join(here, f"{pre}tier{k}.txt")

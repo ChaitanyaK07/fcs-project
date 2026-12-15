@@ -6,6 +6,10 @@ Stages (each resumable; outputs under --out):
              python scripts/realdata.py inspect --zips Z1.zip Z2.zip
   traces     1 ms traces for every file (parallel CPU)          -> out/traces/*.npz
   predict    artifact masks for every model checkpoint (GPU)    -> out/masks/<model>.npz
+  dilate     control: widen existing masks by +-W ms (max filter on the probability)
+             python scripts/realdata.py dilate --src results/realdata/masks \
+                 --models "fixed_aug_feas_s[0-2]" --widths 5 15 40 --out results/realdata_dil
+             -> out/masks/dil<W>_<model>.npz (correlate/report then treat each as a model)
   correlate  fine-binned cut-and-stitch + correlation + fit (parallel CPU) -> out/fits.csv
   report     tau_D / D distributions: clean control vs artifact data, per model
 
@@ -142,6 +146,31 @@ def _corr_job(args):
     return rows
 
 
+def cmd_dilate(a):
+    """Matched-coverage control for tier 9: does simply widening a Seltmann-label
+    mask reach the physical-label models' real-data error at the same removal?"""
+    from scipy.ndimage import maximum_filter1d
+    os.makedirs(os.path.join(a.out, "masks"), exist_ok=True)
+    if not os.path.exists(os.path.join(a.out, "traces")):
+        os.symlink(os.path.abspath(os.path.join(a.src, "..", "traces")), os.path.join(a.out, "traces"))
+    srcs = sorted(f for pat in a.models for f in glob.glob(os.path.join(a.src, pat + ".npz")))
+    print(f"{len(srcs)} source masks x widths {a.widths} ms", flush=True)
+    for f in srcs:
+        name = os.path.basename(f)[:-4]
+        with np.load(f) as z:
+            probs = {k: z[k] for k in z.files if k != "__run__"}
+        for w in a.widths:
+            outp = os.path.join(a.out, "masks", f"dil{w}_{name}.npz")
+            if os.path.exists(outp):
+                continue
+            d = {k: maximum_filter1d(v.astype(np.float32), size=2 * w + 1).astype(np.float16)
+                 for k, v in probs.items()}
+            np.savez_compressed(outp, __run__=np.array(f"{os.path.abspath(f)}+dil{w}"), **d)
+            fr = np.mean([np.mean(v >= min(a.thresh)) for k, v in d.items() if k.startswith("artifact")])
+            print(f"  dil{w}_{name}: artifact removed at thr {min(a.thresh)}: {fr:.3f}", flush=True)
+    print("DILATE DONE", flush=True)
+
+
 def cmd_correlate(a):
     import pandas as pd
     keys = sorted(os.path.basename(f)[:-4] for f in glob.glob(os.path.join(a.out, "traces", "*.npz")))
@@ -228,7 +257,7 @@ def cmd_report(a):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["inspect", "traces", "predict", "correlate", "report"])
+    ap.add_argument("stage", choices=["inspect", "traces", "predict", "dilate", "correlate", "report"])
     ap.add_argument("--zips", nargs="+", default=DEFAULT_ZIPS)
     ap.add_argument("--out", default="results/realdata")
     ap.add_argument("--workers", type=int, default=8,
@@ -239,12 +268,16 @@ def main():
         "runs_gpu/zenodo_v4/seltmann/baseline_s*", "runs_gpu/zenodo_v4/seltmann/fixed_aug_feas_s*",
         "runs_gpu/zenodo_v4/seltmann/game_s*"])
     ap.add_argument("--ckpt", default="final")
+    ap.add_argument("--src", default="results/realdata/masks", help="dilate: source mask dir")
+    ap.add_argument("--models", nargs="+", default=["fixed_aug_feas_s[0-2]"],
+                    help="dilate: source mask name globs (without .npz)")
+    ap.add_argument("--widths", type=int, nargs="+", default=[5, 15, 40], help="dilate: half-widths in ms")
     ap.add_argument("--bin-us", type=float, default=1.0, help="fine bin for correlation (us)")
     ap.add_argument("--thresh", type=float, nargs="+", default=[0.5], help="prediction thresholds")
     ap.add_argument("--fits", default="fits.csv", help="output/input csv name under --out")
     ap.add_argument("--ref-arm", default="fixed_aug_feas", help="report: arm the others are tested against")
     a = ap.parse_args()
-    {"inspect": cmd_inspect, "traces": cmd_traces, "predict": cmd_predict,
+    {"inspect": cmd_inspect, "traces": cmd_traces, "predict": cmd_predict, "dilate": cmd_dilate,
      "correlate": cmd_correlate, "report": cmd_report}[a.stage](a)
 
 

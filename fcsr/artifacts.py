@@ -157,7 +157,7 @@ class Bank:
 
 def sample_artifact(bank: Bank, tpl: Template, split: str, rng: np.random.Generator,
                     mol_group: Optional[int] = None, label: str = "seltmann",
-                    phys_k: float = PHYS_K):
+                    phys_k: float = PHYS_K, return_art: bool = False):
     """Returns (x_raw, mask, mol_trace, info).
 
     label="seltmann": mask = unscaled cluster trace > 0.04 (paper definition).
@@ -168,6 +168,9 @@ def sample_artifact(bank: Bank, tpl: Template, split: str, rng: np.random.Genera
         visible (contribution > VIS_K * sigma_noise) -- the detectability term of
         the attacker's plausibility cost.
     RNG consumption is identical for both label modes (paired test sets).
+    return_art=True adds info["art"], the expected artifact contribution on live
+    bins (after bleaching and eta scaling), for the downstream payoffs in game.py.
+    It does not change RNG consumption.
     """
     T = bank.T
     gi = int(rng.integers(len(bank.D_mol))) if mol_group is None else mol_group
@@ -210,6 +213,8 @@ def sample_artifact(bank: Bank, tpl: Template, split: str, rng: np.random.Genera
     mask = (mask_p if label == "physical" else mask_s).astype(np.float32)
     info = dict(D_mol=float(bank.D_mol[gi]), mol_group=gi, mol_idx=mi, scale=scale,
                 groups=chosen, bleach=k, n_drop=nd, template=tpl.name, vis_frac=vis)
+    if return_art:
+        info["art"] = (art * alive).astype(np.float32)
     return x.astype(np.float32), mask, bank.mol[gi][mi], info
 
 
