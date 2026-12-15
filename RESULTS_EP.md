@@ -315,3 +315,40 @@ Everything else is identical to tier 9 (physical labels, LP follower, oracle eve
 - If game_resid wins on both primary endpoints, the FCS application gets a positive game result.
 - If it wins only on the unmatched endpoint, it is coverage again and the claim is dropped.
 - If neither, the game claim for the FCS application is dropped and tier 10 is reported as a negative result.
+
+### Tier 10 results (2026-12-15): downstream-payoff game fails its pre-registered test
+
+All 14 runs completed. Comparisons are 5 vs 5 seeds unless noted. Tables: `results/realdata/report_tier10_realdata.csv` (arm × threshold), `report_tier10_realdata_seeds.csv`, `report_tier10_matched_removal.csv`.
+
+**Primary endpoint (real data, 2sp dye-τ error, threshold 0.1, vs physical fixed_aug_feas 0.205 ± 0.025):**
+- game_resid 0.179 ± 0.040: diff −0.026, exact p = 0.24, **not significant**.
+- game_tau 0.253 ± 0.028: diff +0.048, p = 0.024, significantly **worse**.
+- Dice game 0.253 ± 0.015: diff +0.048, p = 0.024, significantly **worse**.
+
+**Co-primary (matched removal).** game_resid removes more data: 36% vs 29% at threshold 0.1.
+- **Seed level:** interpolated per seed at equal removal (22 / 25 / 28%), game_resid − fixed_aug_feas = +0.007 / +0.009 / −0.008 (p = 0.20 / 0.07 / 0.40). No difference.
+- **File level, pre-registered pairing (both at 0.1):** intercept −0.002 [−0.008, +0.004]. No difference.
+- **File level, best-matched pairings** (game_resid@0.5 vs fixed_aug_feas@0.2, mean Δremoved −0.2 pp, 284 files within 2 pp): −0.017 [−0.019, −0.015]. This is a small within-file edge (about 1.7% in τ), chosen after the fact, and it doesn't survive at seed level. Not counted.
+
+**Decision (by the pre-registered rule).** game_resid "wins" only without matching removal, so it is coverage again. **The game claim for the FCS application is dropped.**
+
+**Simulated data (physical-label test sets, 5 seeds).** Both downstream games are worse than fixed_aug_feas:
+- game_resid: held-out −0.092 [−0.111, −0.073], worst held-out 0.470 vs 0.780, bleach Dice 0.49 vs 0.73.
+- game_tau: held-out −0.043 [−0.058, −0.029].
+- Dice game (5 seeds now): held-out −0.020 [−0.028, −0.012].
+
+Late attacker mass (last 40 solves, mean over seeds):
+- resid: bright 0.38, oracle 0.24, dim 0.20, multi 0.15, and **no bleach**.
+- tau: oracle 0.78, dim_bleach 0.17.
+
+The residual-variance payoff points the attacker at bright and dense clusters and abandons bleaching, so the defender loses its bleach robustness.
+
+**Dilation control (Seltmann-label fixed_aug_feas masks widened ±5/15/40 ms, threshold 0.1, 5 seeds).**
+- Removal 19 / 29 / 45%, 2sp error 0.287 / 0.273 / 0.260, all worse than physical fixed_aug_feas (0.205 at 29%).
+- At matched removal per file: widened masks +0.046 [+0.043, +0.050] (±5 ms vs physical@0.5) and +0.075 [+0.072, +0.079] (±15 ms vs physical@0.1).
+- **So physical labels are better than naively widening a Seltmann mask.** This refines the tier-9 reading: within the removal range Seltmann models can reach, the placement is equivalent, but getting to tail coverage needs the physical labels; dilation does not.
+
+**Overall FCS verdict after tiers 8–10.**
+- Best real-data pipeline: physical labels + uniform catalogue augmentation (fixed_aug_feas) at threshold 0.1. Dye τ 40.1 µs vs clean 32.7 µs, error 0.205 (uncorrected 0.864, best Seltmann-label 0.301), a_fast 0.87 vs clean 0.91, clean recordings ≤ 0.03% flagged.
+- Game result that stands: Seltmann labels, simulated worst case (+0.058 / +0.072, p = 0.007, tier 8).
+- No game variant (Dice, resid, tau payoff; LP or MFG follower) beats uniform augmentation on real data or under physical labels.

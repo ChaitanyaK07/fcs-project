@@ -149,6 +149,8 @@ Dice:
   - The residual is under-segmented dim vesicle signal.
   - See `RESULTS_EP.md` § Real data.
 - **Tier 9 (physical labels, done 2026-12-04).** Best real-data result: physical fixed_aug_feas @0.1 gives 2sp error 0.196 vs 0.301 for the best Seltmann setting (p = 0.018), a_fast 0.88 vs clean 0.91, and no clean false positives. But it removes 31% of bins, and at equal removal per file it is not better placed than Seltmann masks: the gain is coverage. Under physical labels the game loses its simulated worst-case edge and is no better on real data. See `RESULTS_EP.md` § Tier 9.
+- **Tier 10 (downstream-payoff game, done 2026-12-15): negative.** The attacker scored by residual artifact variance (`resid`) or τ error (`tau`) fails the pre-registered test: game_resid vs fixed_aug_feas on real data 0.179 vs 0.205 (p = 0.24), no difference at matched removal; game_tau and the Dice game are worse (p = 0.024). Both are worse in simulation; resid abandons bleach. Dilation control: widened Seltmann masks are clearly worse than physical labels at equal removal. Final FCS recommendation: physical labels + fixed_aug_feas @ threshold 0.1. See `RESULTS_EP.md` § Tier 10.
+- **Addendum:** Sri wants an addendum to an existing report (not in the project); waiting for Sri to attach it.
 - **Gotcha:** physical and Seltmann runs share run names, so real-data masks for the physical runs live in `results/realdata_phys/` (traces symlinked). `predict` now refuses to reuse a mask written by another run (`48a2ec9`).
 
 ## 6. Kill criteria (`PLAN.md`, still in force)

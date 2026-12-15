@@ -1,0 +1,10 @@
+A,B,mean_dRemoved,n_matched,median_dErr_matched,intercept,ci_lo,ci_hi,slope
+phys game_resid@0.1,phys fixed_aug_feas@0.1,0.065,16,-0.0048,-0.0023,-0.0083,0.0036,-0.45
+phys game_resid@0.5,phys fixed_aug_feas@0.2,-0.002,284,-0.0105,-0.017,-0.019,-0.015,-0.63
+phys game_resid@0.5,phys fixed_aug_feas@0.1,-0.049,60,-0.0102,-0.0153,-0.0203,-0.0102,-0.37
+phys game_resid@0.2,phys fixed_aug_feas@0.1,0.013,236,-0.0097,-0.0133,-0.0153,-0.0113,-0.47
+phys game_tau@0.1,phys fixed_aug_feas@0.1,-0.076,1,0.007,0.0101,0.002,0.0182,-0.51
+phys game_tau@0.1,phys fixed_aug_feas@0.2,-0.029,167,0.016,0.0103,0.0068,0.014,-0.67
+selt dil15_fixed_aug_feas@0.1,phys fixed_aug_feas@0.1,-0.006,133,0.0784,0.0752,0.0715,0.0789,-0.51
+selt dil5_fixed_aug_feas@0.1,phys fixed_aug_feas@0.5,-0.001,209,0.0389,0.046,0.0428,0.0495,-0.91
+selt dil40_fixed_aug_feas@0.1,phys fixed_aug_feas@0.1,0.154,3,0.0317,0.1086,0.0958,0.1215,-0.29
