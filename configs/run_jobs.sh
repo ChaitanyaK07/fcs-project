@@ -7,6 +7,9 @@
 #   nohup env GPUS="0 1" configs/run_jobs.sh configs/jobs_tier1.txt > tier1.log 2>&1 &
 set -u
 cd "$(dirname "$0")/.."
+# use the project venv if no environment is active (nohup shells don't inherit an activated venv reliably)
+if [ -z "${VIRTUAL_ENV:-}${CONDA_PREFIX:-}" ] && [ -f .venv/bin/activate ]; then . .venv/bin/activate; fi
+command -v python >/dev/null || { echo "python not found: run 'source .venv/bin/activate' first"; exit 1; }
 JOBS=${1:?job file}
 read -r -a G <<< "${GPUS:-0}"
 N=${#G[@]}

@@ -6,6 +6,9 @@
 #    on the real data into results/realdata_t10.
 set -u
 cd "$(dirname "$0")/.."
+# use the project venv if no environment is active (nohup shells don't inherit an activated venv reliably)
+if [ -z "${VIRTUAL_ENV:-}${CONDA_PREFIX:-}" ] && [ -f .venv/bin/activate ]; then . .venv/bin/activate; fi
+command -v python >/dev/null || { echo "python not found: run 'source .venv/bin/activate' first"; exit 1; }
 GPUS="${GPUS:-0}"
 
 mkdir -p results/realdata_t10 results/realdata_dil
